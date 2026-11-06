@@ -1,6 +1,7 @@
 import { LogoTile, Segmented } from "@gruberb/fun-ui";
 import { useCallback, useState } from "react";
 import { ResourcePanel } from "../../components/resource-panel";
+import { TeamResult } from "../../components/team-result";
 import { PlayerPortrait, positionName } from "../../components/player-identity";
 import { useResource } from "../../hooks/use-resource";
 import { api } from "../../lib/data/api";
@@ -79,13 +80,12 @@ export function PlayerDetailView({ filters, playerId, backLabel, onBack, onTeam,
 }
 
 function GameRow({ game, onTeam, onMatch }: { game: PlayerGame; onTeam: (id: string) => void; onMatch: (id: string) => void }) {
-  const result = game.homeScore == null || game.awayScore == null ? "—" : `${game.homeScore}–${game.awayScore}`;
   return (
     <tr>
       <td><strong>{game.matchday}</strong></td>
       <td>{formatDate(game.scheduledAt)}</td>
       <td><button className="opponent" onClick={() => onTeam(game.opponentId)}><LogoTile code={game.opponentCode} url={game.opponentLogoUrl} /><span><strong>{game.opponent}</strong><small>{formatVenue(game.venue)}</small></span></button></td>
-      <td><button className="text-link" onClick={() => onMatch(game.matchId)} aria-label={`Spieltag ${game.matchday}: Spielbericht öffnen`}>{result}</button></td>
+      <td><TeamResult homeScore={game.homeScore} awayScore={game.awayScore} venue={game.venue} opponent={game.opponent} onMatch={() => onMatch(game.matchId)} /></td>
       <td className="fui-num"><ActionValue points={game.points} /></td>
       <td className="fui-num"><ActionValue value={game.grade?.toFixed(2) ?? "Keine Note"} points={game.pointsGrade} /></td>
       <td className="fui-num"><ActionValue value={`${game.goals} ${game.goals === 1 ? "Tor" : "Tore"}`} points={game.pointsGoals} /></td>

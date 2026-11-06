@@ -721,7 +721,7 @@ dependencies = [
 
 [[package]]
 name = "punktespiegel-data"
-version = "1.33.3"
+version = "1.34.0"
 dependencies = [
  "anyhow",
  "chrono",

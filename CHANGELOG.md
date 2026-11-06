@@ -2,6 +2,13 @@
 
 Alle wesentlichen Änderungen an Punktespiegel werden in dieser Datei dokumentiert.
 
+## [1.34.0] – 2026-11-06
+
+### Geändert
+
+- Spieler- und Mannschaftsprofile zeigen das Ergebnis aus Sicht des eigenen Vereins (eigene Tore zuerst, z. B. 0:3 bei einer Auswärtsniederlage) mit einem Marker für Sieg (S), Unentschieden (U) oder Niederlage (N). Bisher stand dort das Heimteam zuerst, was bei Auswärtsspielen leicht als Sieg gelesen wurde.
+- Ergebnisse nutzen überall den Doppelpunkt (2:0) statt des Gedankenstrichs.
+
 ## [1.33.3] – 2026-10-13
 
 ### Geändert

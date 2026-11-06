@@ -1,5 +1,6 @@
 import { EntityLink } from "../../components/entity-link";
 import { LogoTile } from "@gruberb/fun-ui";
+import { TeamResult } from "../../components/team-result";
 import { PlayerPortrait, positionName } from "../../components/player-identity";
 import type { Position, TeamDetailMatch, TeamMatchContributor } from "../../types/models";
 import { formatCardCounts, formatDate, formatPenalty, formatVenue } from "../../utils/format";
@@ -22,13 +23,12 @@ export function TeamMatchCard({ match, onTeam, onPlayer, onMatch }: { match: Tea
     { label: "Sturm", position: "FWD" as Position, value: match.forwardPoints, className: "fwd" },
   ];
   const visualTotal = positionParts.reduce((sum, part) => sum + Math.abs(part.value), 0);
-  const result = match.homeScore == null || match.awayScore == null ? "—" : `${match.homeScore}–${match.awayScore}`;
   return (
     <details className="team-match-card">
       <summary>
         <span className="matchday-badge">Spieltag {match.matchday}</span>
         <span className="team-match-opponent"><LogoTile code={match.opponentCode} url={match.opponentLogoUrl} /><span><strong><EntityLink kind="team" id={match.opponentId}>{match.opponent}</EntityLink></strong><small>{formatDate(match.scheduledAt)} · {formatVenue(match.venue)}</small></span></span>
-        <span className="team-match-result"><strong>{result}</strong></span>
+        <span className="team-match-result"><TeamResult homeScore={match.homeScore} awayScore={match.awayScore} venue={match.venue} opponent={match.opponent} /></span>
         <span className="team-match-total"><strong>{match.totalPoints}</strong><small>Punkte</small></span>
         <span className="team-match-toggle" aria-hidden="true">⌄</span>
       </summary>

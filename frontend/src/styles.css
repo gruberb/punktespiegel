@@ -429,7 +429,9 @@ button.transfer-row:hover strong { color: var(--accent); }
 .team-match-opponent strong, .team-match-opponent small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-match-opponent strong { font-weight: 500; }
 .team-match-opponent small { color: var(--muted); font-size: 12px; }
-.team-match-result strong { display: inline-block; min-width: 56px; padding: 4px 8px; background: var(--ink); color: var(--on-ink); font-family: var(--font-mono); font-size: 13px; font-weight: 500; text-align: center; }
+/* Own score first, next to the S/U/N chip: profiles list only the opponent. */
+.team-result { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.team-result b { font-weight: 500; }
 .team-match-total { display: grid; justify-items: end; line-height: 1.1; }
 .team-match-total strong { font-size: var(--point-value-size); font-weight: 650; }
 .team-match-total small { color: var(--muted); font-family: var(--font-mono); font-size: 10px; }
@@ -788,7 +790,7 @@ button.transfer-row:hover strong { color: var(--accent); }
 .resource-feedback-quiet > .resource-error { position: absolute; inset: 0; display: grid; place-items: start center; padding: 1rem; z-index: 1; }
 .resource-feedback-quiet > .resource-error { background: var(--panel); overflow: auto; }
 .resource-spinner { width: 1.75rem; height: 1.75rem; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: resource-spin .8s linear infinite; }
-.resource-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.resource-sr-only, .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 @keyframes resource-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .resource-spinner { animation: none; } }
 

@@ -4,7 +4,7 @@ import { DataTable, FormChip, FormChips, LogoTile, Segmented, TrendBadge } from 
 import { useDeferredValue, useMemo, useState } from "react";
 import { MatchPopover } from "../../components/match-popover";
 import type { LeagueStandings, LeagueTableFormEntry, LeagueTableRow, LeagueTableTeam, VenueTableRow } from "../../types/models";
-import { formOutcome } from "../../utils/football";
+import { formOutcome, outcomeLabel } from "../../utils/football";
 import { zoneForRank } from "./zones";
 
 type FormTableSort = "rank" | "form" | "difference";
@@ -93,7 +93,7 @@ function FormEntryChip({ entry, team, matchId, onTeam, onMatch }: { entry: Leagu
   const [scored, conceded] = entry.score.split(":");
   const [home, away] = entry.home ? [team, entry.opponent] : [entry.opponent, team];
   const score = entry.home ? `${scored}:${conceded}` : `${conceded}:${scored}`;
-  const outcome = entry.outcome === "S" ? "Sieg" : entry.outcome === "N" ? "Niederlage" : "Unentschieden";
+  const outcome = outcomeLabel[entry.outcome];
   return (
     <FormChip role={matchId ? "button" : undefined} onClick={(event) => { event.stopPropagation(); if (matchId) onMatch(matchId); }} onKeyDown={(event) => { event.stopPropagation(); if (event.target === event.currentTarget && matchId && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onMatch(matchId); } }} ref={hover.ref} outcome={formOutcome[entry.outcome]} tabIndex={0} aria-label={`Spieltag ${entry.round}: ${outcome}, ${home.name} ${score} ${away.name}`} {...hover.handlers}>
       {entry.outcome}
