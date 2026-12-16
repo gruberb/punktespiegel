@@ -125,13 +125,14 @@ class MediaTests(unittest.TestCase):
             media.cache_media(self.dist, workers=1)
         self.assertIn(LOGO, self.season.read_text())
 
-    def test_empty_first_run_does_not_publish(self):
+    def test_empty_first_run_publishes_scores_with_local_fallbacks(self):
         self.download.side_effect = [HTTPError(media.PUBLISHED, 404, "missing", {}, None),
                                      HTTPError(LOGO, 429, "retry later", {}, None)]
-        with self.assertRaisesRegex(RuntimeError, "Kein Bild"):
-            media.cache_media(self.dist, workers=1)
-        self.assertIn(LOGO, self.season.read_text())
-        self.assertFalse((self.cache / "index.json").exists())
+        media.cache_media(self.dist, workers=1)
+        self.assertIsNone(json.loads(self.season.read_text())["teams"][0]["logoUrl"])
+        self.assertIsNone(json.loads(self.season.read_text())["players"][0]["photoUrl"])
+        self.assertNotIn(media.SOURCE, self.insights.read_text())
+        self.assertEqual(json.loads((self.cache / "index.json").read_text()), [])
 
     def test_expired_budget_keeps_stale_files(self):
         media.cache_media(self.dist)

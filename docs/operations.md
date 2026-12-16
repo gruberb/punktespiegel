@@ -122,12 +122,13 @@ erfolgreicher Konvertierung. Die Vereins-ID im Dateinamen trennt Fotos
 desselben Spielers bei verschiedenen Vereinen. Nur die Kopien der Saison-
 und Spieltagsdaten in `frontend/dist` erhalten lokale Pfade unter `/media/`.
 Fehlt ein Bild beim ersten Abruf, zeigt die Oberfläche ein Kürzel.
+Auch bei vollständig leerem Bildcache werden aktuelle Ergebnisse veröffentlicht.
 
 Bei einem leeren Actions-Cache liest das Skript den veröffentlichten
 Bildindex unter `https://punktespiegel.org/media/index.json`. Scheitert
 ein Abruf beim kicker, übernimmt es das bisher veröffentlichte Bild.
-Kann es dieses Bild nicht wiederherstellen oder bleibt der gesamte Bestand
-leer, bricht der Build vor dem Upload ab. Die letzte Veröffentlichung bleibt online.
+Kann es ein zuvor veröffentlichtes Bild nicht wiederherstellen,
+bricht der Build vor dem Upload ab. Die letzte Veröffentlichung bleibt online.
 
 ### Nachrichtenabgleich
 

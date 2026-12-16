@@ -203,7 +203,7 @@ def cache_media(dist, refresh_days=REFRESH_DAYS, workers=WORKERS, fetch_seconds=
         print(f"::warning::{host} meldet HTTP 403 oder 429. Weitere Abrufe dort gestoppt.")
 
     if not available:
-        raise RuntimeError("Kein Bild verfügbar. Die bestehende Website bleibt online.")
+        print("::warning::Keine Bilder verfügbar. Spielstände werden mit Kürzeln veröffentlicht.")
     index.write_text(json.dumps(sorted(available)))
 
     def localize(record):

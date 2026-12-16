@@ -1,4 +1,5 @@
 import { LogoTile, MatchTiles } from "@gruberb/fun-ui";
+import { initialsOf } from "../utils/format";
 import type { LeagueTableTeam } from "../types/models";
 
 export type TileMatch = { id: string; scheduledAt: string | null; home: LeagueTableTeam; away: LeagueTableTeam; homeScore: number | null; awayScore: number | null };
@@ -18,7 +19,7 @@ export function FixtureTiles({ matches, currentId, onMatch }: { matches: TileMat
             const score = side === "home" ? match.homeScore : match.awayScore;
             const opponentScore = side === "home" ? match.awayScore : match.homeScore;
             return <span key={side} className={`fui-match-tile__team${score != null && opponentScore != null && score > opponentScore ? " is-winner" : ""}`}>
-              <LogoTile code={team.code} url={team.logoUrl} />
+              <LogoTile label={team.name} code={team.code.length <= 3 ? team.code : initialsOf(team.name) || team.code} url={team.logoUrl} />
               <span>{team.code}</span>
               <b>{played ? score : "–"}</b>
             </span>;

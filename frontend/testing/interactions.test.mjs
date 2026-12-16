@@ -369,12 +369,13 @@ test("a fixture has one keyboard target and both team labels open the match", as
   const { FixtureTiles } = await import("../src/components/fixture-tiles.tsx");
   const calls = [];
   const home = { id: "a", code: "ABC", name: "Aue" };
-  const away = { id: "b", code: "DEF", name: "Dresden" };
+  const away = { id: "b", code: "Dresden", name: "Dynamo Dresden" };
   await render(React.createElement(FixtureTiles, {
     matches: [{ id: "m", home, away, homeScore: 0, awayScore: 0 }],
     onMatch: id => calls.push(id),
   }));
   assert.equal(container.querySelectorAll("button, a").length, 1);
+  assert.deepEqual([...container.querySelectorAll(".fui-logo-tile__fallback")].map(el => el.textContent), ["ABC", "DD"]);
   for (const team of container.querySelectorAll(".fui-match-tile__team > span:nth-child(2)")) await click(team);
   await click(container.querySelector("button"));
   assert.deepEqual(calls, ["m", "m", "m"]);
