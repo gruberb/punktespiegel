@@ -65,6 +65,12 @@ jobs:
       - name: Profil-Scraper prüfen
         run: npm run test:club-profiles
 
+      - name: Bildcache prüfen
+        run: |
+          python3 -m venv "$RUNNER_TEMP/media"
+          "$RUNNER_TEMP/media/bin/pip" install Pillow==12.3.0
+          "$RUNNER_TEMP/media/bin/python" -m unittest discover -s scripts -p cache_media_test.py
+
       - name: Frontend-Tests ausführen
         run: npm test --workspace frontend
 

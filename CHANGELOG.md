@@ -2,6 +2,12 @@
 
 Alle wesentlichen Änderungen an Punktespiegel werden in dieser Datei dokumentiert.
 
+## [Unveröffentlicht]
+
+### Geändert
+
+- GitHub Pages liefert Vereinswappen und Spielerfotos direkt über punktespiegel.org aus. Bei fehlgeschlagenen Aktualisierungen bleiben die bisherigen Bilder erhalten.
+
 ## [1.35.0] – 2026-12-16
 
 ### Geändert

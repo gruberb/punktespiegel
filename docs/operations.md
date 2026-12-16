@@ -101,10 +101,31 @@ Der Workflow:
 2. aktualisiert die laufenden Saisondateien,
 3. validiert den statischen Datenvertrag,
 4. baut React mit den eingecheckten Profil-Snapshots,
-5. lädt `frontend/dist` als Pages-Artefakt hoch,
-6. ersetzt die Website nur nach einem vollständig erfolgreichen Build.
+5. stellt den Bildcache wieder her und aktualisiert Wappen und Spielerfotos,
+6. lädt `frontend/dist` als Pages-Artefakt hoch,
+7. ersetzt die Website nur nach einem vollständig erfolgreichen Build.
 
 Es gibt kein `DATABASE_URL`-Secret; optional sind nur `NEWS_API_KEY` und `ANTHROPIC_API_KEY`. Der Workflow schreibt auch nicht zurück in den Branch und bläht deshalb die Git-Historie nicht täglich auf.
+
+### Wappen und Spielerfotos
+
+Nach dem Vite-Build stellt GitHub Actions `frontend/dist/media` aus dem letzten
+Cache wieder her. `scripts/cache_media.py` lädt fehlende und mindestens sieben
+Tage alte Bilder aus dem kicker-Mediendienst. Pro Lauf stehen dafür 15 Minuten
+und fünf parallele Abrufe zur Verfügung. HTTP 403 oder 429 stoppt weitere
+Abrufe beim Mediendienst für diesen Lauf.
+
+Das Skript dekodiert jedes Bild und ersetzt die WebP-Datei erst nach
+erfolgreicher Konvertierung. Die Vereins-ID im Dateinamen trennt Fotos
+desselben Spielers bei verschiedenen Vereinen. Nur die Kopien der Saison-
+und Spieltagsdaten in `frontend/dist` erhalten lokale Pfade unter `/media/`.
+Fehlt ein Bild beim ersten Abruf, zeigt die Oberfläche ein Kürzel.
+
+Bei einem leeren Actions-Cache liest das Skript den veröffentlichten
+Bildindex unter `https://punktespiegel.org/media/index.json`. Scheitert
+ein Abruf beim kicker, übernimmt es das bisher veröffentlichte Bild.
+Kann es dieses Bild nicht wiederherstellen oder bleibt der gesamte Bestand
+leer, bricht der Build vor dem Upload ab. Die letzte Veröffentlichung bleibt online.
 
 ### Nachrichtenabgleich
 
