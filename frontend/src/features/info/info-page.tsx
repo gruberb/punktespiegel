@@ -61,7 +61,7 @@ export function InfoPage({ view, filters, onView }: { view: InfoView; filters: F
 
     {view === "sources" && <>
       <div className="info-grid">
-        <section className="info-card"><h2>Noten, Punkte und Medien</h2><p>Spiel- und Wertungsdaten sowie Spielerfotos und Vereinslogos stammen aus öffentlichen kicker-Quellen. Spielerprofile verlinken zusätzlich auf die jeweiligen kicker-Seiten.</p></section>
+        <section className="info-card"><h2>Noten, Punkte und Medien</h2><p>Spiel- und Wertungsdaten sowie Spielerfotos stammen aus dem kicker-Managerspiel. Die Vereinswappen auf punktespiegel.org stammen von Transfermarkt. Spielerprofile verlinken zusätzlich auf die jeweiligen kicker-Seiten.</p></section>
         <section className="info-card"><h2>Profile und Verfügbarkeit</h2><p>Transfermarkt-Snapshots liefern Trainer, Kapitän, Transfers, Kaderbiografien und Karrierewerte. LigaInsider ergänzt Bundesliga-Rollen- und Topelf-Signale; medizinische Verfügbarkeit kommt je Liga aus LigaInsider oder Transfermarkt.</p></section>
         <section className="info-card"><h2>Spieltagskarten</h2><p>Die Texte der Spieltagskarten formuliert Claude von Anthropic ausschließlich auf Basis der von Punktespiegel berechneten Zahlen. Das Modell erhält keine externen Inhalte, nur Kennzahlen sowie Vereins- und Spielernamen.</p></section>
         <section className="info-card"><h2>Fußball-News</h2><p>Spielerbezogene Überschriften werden über NewsAPI oder öffentliche RSS-Feeds gesammelt. Jede Meldung öffnet die Originalquelle; Punktespiegel übernimmt keine redaktionelle Verantwortung für externe Inhalte.</p></section>

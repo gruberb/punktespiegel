@@ -108,5 +108,5 @@ Eine unvollständige Vorsaison wird nach dem Saisonwechsel weiter aktualisiert, 
 
 - Neue Filter oder Auswertungen müssen mit den Feldern des statischen Vertrags auskommen oder einen neuen Datenbuild erhalten.
 - Auf sehr alten Geräten kostet die erstmalige JSON-Dekompression und Aggregation einer Saison etwas CPU und Speicher.
-- Spielerfotos und Vereinslogos werden weiterhin von öffentlichen kicker-Mediendiensten geladen; ihr Ausfall beeinträchtigt nur Bilder, nicht die Wertungen.
+- GitHub Pages liefert Spielerfotos aus dem kicker-Managerspiel und Vereinswappen von Transfermarkt über `/media/` aus. Der Bildcache behält bei Abruffehlern die zuletzt geprüfte Datei.
 - Es gibt keine serverseitige Volltextsuche oder nutzerspezifische Zustände. Das entspricht dem öffentlichen Dashboard-Zweck.

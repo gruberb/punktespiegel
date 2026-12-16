@@ -1,4 +1,4 @@
-"""Localize kicker images in the finished Pages artifact, leaving source snapshots intact."""
+"""Localize club and player images in the finished Pages artifact, leaving source snapshots intact."""
 
 import io
 import json
@@ -8,7 +8,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPException
 from pathlib import Path
-from threading import Event
+from urllib.parse import urlsplit
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -50,6 +50,61 @@ def download(url):
         if len(data) > MAX_BYTES:
             raise ValueError("Datei zu groß")
         return response.headers.get_content_type(), data
+
+
+def portrait(player, name):
+    # Only accept the Managerspiel crop for this player or the club-specific
+    # fallback from the same feed. Never fetch arbitrary nested image URLs.
+    url = player.get("seasonImage") or ""
+    if re.fullmatch(
+        r"https://derivates\.kicker\.de/image/upload//?c_thumb,g_face,h_290,w_290,z_0\.55/"
+        r"(?:v[0-9]+/)?games/manager/[0-9]{4}/pl-k[0-9]+\.png", url
+    ) and url.endswith("/" + player["id"] + ".png"):
+        return url
+    historical = re.fullmatch(
+        r"https://derivates\.kicker\.de/image/fetch/c_thumb,g_face,h_290,w_290,z_0\.6/"
+        r"https://mediadb\.kicker\.de/[0-9]{4}/fussball/managerspiel-extra/xxl/([0-9]+)_([0-9]+)_[0-9]+\.png", url
+    )
+    if historical and name == f"player-{historical[1]}-{historical[2]}.webp":
+        return url
+    url = player.get("fallbackImage") or ""
+    match = re.fullmatch(
+        r"https://derivates\.kicker\.de/image/fetch/(?:c_fill,g_face|c_lpad),h_290,w_290/"
+        r"https://derivates\.kicker\.de/image/fetch/b_rgb:00000000,f_png,c_lpad,w_755,h_755,g_north/"
+        r"https://mediadb\.kicker\.de/[0-9]{4}/fussball/spieler/xl/([0-9]+)_([0-9]+)_[0-9]+\.(?:png|jpg)", url
+    )
+    if match and name == f"player-{match[1]}-{match[2]}.webp":
+        return url
+    return None
+
+
+def image_sources(data, needed):
+    urls = {}
+    for path in sorted((data / "club-profiles").glob("*.json")):
+        for team, profile in json.loads(path.read_bytes())["teams"].items():
+            club = profile.get("transfermarktClubId")
+            if re.fullmatch(r"tm-k[0-9]+", team) and isinstance(club, int) and club > 0:
+                urls[f"team-{int(team[4:])}.webp"] = f"https://img.a.transfermarkt.technology/wappen/head/{club}.png"
+
+    # Prefer the newest available portrait of each player at each club.
+    seasons = sorted((data / "seasons").glob("*.json"), key=lambda p: p.stem[-4:], reverse=True)
+    for path in seasons:
+        if not re.fullmatch(r"se-k[0-9]{8}", path.stem):
+            continue
+        try:
+            _, raw = download(f"https://www.kicker-libero.de/api/sportsdata/v1/client_database/{path.name}")
+            for player in json.loads(raw)["players"]:
+                # Historic feeds may omit photo or use the current club in its URL.
+                if not re.fullmatch(r"pl-k[0-9]+", player.get("id") or "") or not re.fullmatch(r"tm-k[0-9]+", player.get("teamId") or ""):
+                    continue
+                name = f"player-{int(player['id'][4:])}-{int(player['teamId'][4:])}.webp"
+                if name in needed and name not in urls and (url := portrait(player, name)):
+                    urls[name] = url
+        except (OSError, HTTPException, ValueError, KeyError, TypeError, AttributeError) as error:
+            print(f"::warning::Bilddaten für {path.stem} fehlen: {error}")
+            if isinstance(error, HTTPError) and error.code in (403, 429):
+                break
+    return urls
 
 
 def image_bytes(url):
@@ -106,20 +161,23 @@ def cache_media(dist, refresh_days=REFRESH_DAYS, workers=WORKERS, fetch_seconds=
     cutoff = time.time() - refresh_days * 86400
     # Leave time for JSON updates and artifact upload even on a slow upstream.
     deadline = time.monotonic() + fetch_seconds
-    blocked = Event()
+    blocked = set()
+    needed = {name for name in sources.values()
+              if not (media / name).exists() or (media / name).stat().st_mtime < cutoff}
+    urls = image_sources(dist / "data", needed) if needed and fetch_seconds else {}
 
-    def refresh(url):
-        name = sources[url]
+    def refresh(name):
         target = media / name
-        if target.exists() and target.stat().st_mtime >= cutoff:
+        if name not in needed:
             return "frisch"
         data = None
-        if not blocked.is_set() and time.monotonic() < deadline:
+        url = urls.get(name)
+        if url and urlsplit(url).hostname not in blocked and time.monotonic() < deadline:
             try:
                 data = image_bytes(url)
             except HTTPError as error:
                 if error.code in (403, 429):
-                    blocked.set()
+                    blocked.add(urlsplit(url).hostname)
             except (OSError, HTTPException, ValueError, SyntaxError, Image.DecompressionBombError):
                 pass
         status = "aktualisiert"
@@ -138,11 +196,11 @@ def cache_media(dist, refresh_days=REFRESH_DAYS, workers=WORKERS, fetch_seconds=
         return status
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
-        counts = Counter(pool.map(refresh, sorted(sources, key=lambda url: sources[url].startswith("player-"))))
+        counts = Counter(pool.map(refresh, sorted(sources.values(), key=lambda name: name.startswith("player-"))))
     available = {name for name in sources.values() if (media / name).is_file()}
     print("Bilder:", dict(counts))
-    if blocked.is_set():
-        print("::warning::kicker meldet HTTP 403 oder 429. Weitere Abrufe für diesen Lauf gestoppt.")
+    for host in blocked:
+        print(f"::warning::{host} meldet HTTP 403 oder 429. Weitere Abrufe dort gestoppt.")
 
     if not available:
         raise RuntimeError("Kein Bild verfügbar. Die bestehende Website bleibt online.")

@@ -21,6 +21,27 @@ def picture(fmt="PNG", color="blue"):
     return "image/" + fmt.lower(), stream.getvalue()
 
 
+class SourceTests(unittest.TestCase):
+    def test_club_and_official_season_photo(self):
+        with tempfile.TemporaryDirectory() as directory:
+            data = Path(directory)
+            (data / "seasons").mkdir()
+            (data / "seasons/se-k00012026.json").touch()
+            (data / "club-profiles").mkdir()
+            (data / "club-profiles/0001.json").write_text(json.dumps({
+                "teams": {"tm-k00000002": {"transfermarktClubId": 33}}
+            }))
+            url = "https://derivates.kicker.de/image/upload//c_thumb,g_face,h_290,w_290,z_0.55/v1/games/manager/2026/pl-k00000042.png"
+            player = {"id": "pl-k00000042", "teamId": "tm-k00000002", "seasonImage": url}
+            feed = json.dumps({"players": [player]})
+            with patch.object(media, "download", return_value=("application/json", feed)):
+                urls = media.image_sources(data, {media.filename(PHOTO)})
+            self.assertEqual(urls["player-42-2.webp"], url)
+            self.assertEqual(urls["team-2.webp"], "https://img.a.transfermarkt.technology/wappen/head/33.png")
+            self.assertIsNone(media.portrait({**player, "id": "pl-k00000043"}, media.filename(PHOTO)))
+            self.assertIsNone(media.portrait({**player, "seasonImage": "https://example.org/x.png"}, media.filename(PHOTO)))
+
+
 class MediaTests(unittest.TestCase):
     def setUp(self):
         root = tempfile.TemporaryDirectory()
@@ -32,6 +53,11 @@ class MediaTests(unittest.TestCase):
         for path in (self.season, self.insights):
             path.parent.mkdir(parents=True)
         self.build()
+        sources = patch.object(media, "image_sources", return_value={
+            media.filename(url): url for url in (LOGO, PHOTO, PHOTO[:-1] + "7")
+        })
+        sources.start()
+        self.addCleanup(sources.stop)
         mock = patch.object(media, "download")
         self.download = mock.start()
         self.addCleanup(mock.stop)

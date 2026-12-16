@@ -111,9 +111,11 @@ Es gibt kein `DATABASE_URL`-Secret; optional sind nur `NEWS_API_KEY` und `ANTHRO
 
 Nach dem Vite-Build stellt GitHub Actions `frontend/dist/media` aus dem letzten
 Cache wieder her. `scripts/cache_media.py` lädt fehlende und mindestens sieben
-Tage alte Bilder aus dem kicker-Mediendienst. Pro Lauf stehen dafür 15 Minuten
-und fünf parallele Abrufe zur Verfügung. HTTP 403 oder 429 stoppt weitere
-Abrufe beim Mediendienst für diesen Lauf.
+Tage alte Bilder. Die Vereinsprofile liefern Transfermarkt-IDs für die Wappen.
+Die öffentlichen Saisondateien des kicker-Managerspiels liefern Porträtadressen.
+Maßgeblich ist das neueste verfügbare Foto des Spielers beim jeweiligen Verein.
+Pro Lauf stehen dafür 15 Minuten und fünf parallele Abrufe zur Verfügung.
+HTTP 403 oder 429 stoppt weitere Abrufe beim betroffenen Anbieter für diesen Lauf.
 
 Das Skript dekodiert jedes Bild und ersetzt die WebP-Datei erst nach
 erfolgreicher Konvertierung. Die Vereins-ID im Dateinamen trennt Fotos
