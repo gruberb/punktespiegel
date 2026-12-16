@@ -3,10 +3,9 @@ import { useResource } from "../hooks/use-resource";
 import { api } from "../lib/data/api";
 import { initialAvailableRound, latestAvailableRound, latestImportedRound, latestPlayedSeason } from "../lib/data/rounds";
 import type { PlayerColumns } from "../lib/navigation/routes";
-import { hrefForView, pathForView, playerColumnsFromLocation } from "../lib/navigation/routes";
+import { hrefForView, routeLocation, playerColumnsFromLocation } from "../lib/navigation/routes";
 import type { Filters, InfoView, NavView, View } from "../lib/navigation/scope";
-import { isInfoView, scopeQuery } from "../lib/navigation/scope";
-import type { ViewLocation } from "./navigation";
+import { isInfoView } from "../lib/navigation/scope";
 import { initialFilters, initialView, playerSeasonMembership, requestedInitialRound, seasonsForLeague, seasonsForPlayer, seasonsForTeam, viewBackLabel } from "./navigation";
 import { nav } from "./navigation-items";
 import { usePageMetadata } from "./use-page-metadata";
@@ -16,23 +15,37 @@ export function useAppModel() {
   const [filters, setFilters] = useState(initialFilters);
   const [view, setViewState] = useState<View>(initialView);
   const [playerColumns, setPlayerColumns] = useState<PlayerColumns>(() => playerColumnsFromLocation(window.location.pathname, new URLSearchParams(window.location.search)));
-  const [playerId, setPlayerId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("player"));
-  const [teamId, setTeamId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("team"));
-  const [matchId, setMatchId] = useState<string | null>(() => new URLSearchParams(window.location.search).get("match"));
-  const [backStack, setBackStack] = useState<ViewLocation[]>([]);
-  const [overviewScope, setOverviewScope] = useState<"through" | "matchday">("through");
+  const [playerId, setPlayerId] = useState<string | null>(() => routeLocation(window.location).params.get("player"));
+  const [teamId, setTeamId] = useState<string | null>(() => routeLocation(window.location).params.get("team"));
+  const [matchId, setMatchId] = useState<string | null>(() => routeLocation(window.location).params.get("match"));
+  const detailId = view === "player" ? playerId : view === "team" ? teamId : matchId;
+  const [previousView, setPreviousView] = useState<View | null>(() => history.state?.previousView ?? null);
+  const [overviewScope, setScope] = useState<"through" | "matchday">(() => routeLocation(window.location).params.get("scope") === "matchday" ? "matchday" : "through");
   const navigationToken = useRef(0);
-  const initialSeasonRequest = useRef(new URLSearchParams(window.location.search).get("season"));
+  const initialSeasonRequest = useRef(routeLocation(window.location).params.get("season"));
   const initialRoundRequest = useRef(requestedInitialRound());
   const initialSelectionResolved = useRef(false);
 
   useEffect(() => {
-    const currentParams = new URLSearchParams(window.location.search);
-    const hasLegacyViewParam = currentParams.has("view");
-    const hasIrrelevantRound = view !== "table" && currentParams.has("round");
-    const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
-    if (!hasLegacyViewParam && !hasIrrelevantRound && currentPath === pathForView(view)) return;
-    syncUrl(filters, view, playerId, teamId, playerColumns, matchId);
+    function restore(event: PopStateEvent) {
+      const { pathname, params } = routeLocation(window.location);
+      setViewState(initialView());
+      setFilters(event.state?.filters ?? initialFilters());
+      setPlayerId(params.get("player"));
+      setTeamId(params.get("team"));
+      setMatchId(params.get("match"));
+      setPlayerColumns(playerColumnsFromLocation(pathname, params));
+      setScope(params.get("scope") === "matchday" ? "matchday" : "through");
+      setPreviousView(event.state?.previousView ?? null);
+      restoreScrollPosition(event.state?.scrollY ?? 0);
+    }
+    const original = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    window.addEventListener("popstate", restore);
+    return () => {
+      window.removeEventListener("popstate", restore);
+      history.scrollRestoration = original;
+    };
   }, []);
 
   const seasons = seasonsForLeague(catalog, filters.league);
@@ -46,7 +59,7 @@ export function useAppModel() {
   const selectedPlayerSeason = playerSeasonCandidates.find((season) => season.leagueCode === filters.league && String(season.startYear) === filters.season)
     ?? playerSeasons.find((season) => String(season.startYear) === filters.season)
     ?? playerSeasons[0];
-  const selectedSeason = view === "table" ? latestPublishedSeason : view === "team" ? selectedTeamSeason : view === "player" ? selectedPlayerSeason : requestedSeason;
+  const selectedSeason = view === "team" ? selectedTeamSeason : view === "player" ? selectedPlayerSeason : requestedSeason ?? latestPublishedSeason;
   const latestRound = selectedSeason ? latestImportedRound(selectedSeason) : 0;
   const hasSeasonPoints = latestRound > 0;
   const hasPreviousSeason = Boolean(selectedSeason && catalog?.seasons.some((season) => season.startYear === selectedSeason.startYear - 1));
@@ -68,18 +81,11 @@ export function useAppModel() {
     initialSelectionResolved.current = true;
     const season = String(initialSeason.startYear);
     const round = String(initialAvailableRound(initialSeason, initialRoundRequest.current));
-    if (season === filters.season && round === filters.round) return;
+
     const next = { ...filters, season, round };
     setFilters(next);
-    syncUrl(next, view, playerId, teamId);
+    replaceUrl(next, view, detailId);
   }, [latestPublishedSeason?.id, newestSeason?.id, selectedSeason?.id]);
-
-  useEffect(() => {
-    if (view !== "table" || !latestPublishedSeason || filters.season === String(latestPublishedSeason.startYear)) return;
-    const next = { ...filters, season: String(latestPublishedSeason.startYear), round: String(Math.max(1, latestPublishedSeason.latestRound)) };
-    setFilters(next);
-    syncUrl(next, "table", null, null);
-  }, [view, filters.league, filters.season, latestPublishedSeason?.startYear, latestPublishedSeason?.latestRound]);
 
   useEffect(() => {
     if (view !== "team" || !teamId || !selectedTeamSeason) return;
@@ -92,7 +98,7 @@ export function useAppModel() {
       round: String(Math.max(1, selectedTeamSeason.latestRound)),
     };
     setFilters(next);
-    syncUrl(next, "team", null, teamId);
+    replaceUrl(next, "team", teamId);
   }, [view, teamId, filters.league, filters.season, selectedTeamSeason?.id, selectedTeamSeason?.latestRound]);
 
   useEffect(() => {
@@ -106,31 +112,39 @@ export function useAppModel() {
       round: String(Math.max(1, selectedPlayerSeason.latestRound)),
     };
     setFilters(next);
-    syncUrl(next, "player", playerId, null);
+    replaceUrl(next, "player", playerId);
   }, [view, playerId, filters.league, filters.season, selectedPlayerSeason?.id, selectedPlayerSeason?.latestRound]);
 
-  function syncUrl(nextFilters: Filters, nextView: View, nextPlayer: string | null, nextTeam: string | null, columns = playerColumns, nextMatch: string | null = matchId) {
-    const params = isInfoView(nextView) ? new URLSearchParams() : scopeQuery(nextFilters, nextView === "table");
+  function navigate(nextFilters: Filters, nextView: View, options?: RouteOptions) {
+    const href = urlFor(nextFilters, nextView, options);
+    if (href === window.location.pathname + window.location.search) return;
+    history.replaceState({ ...history.state, filters, scrollY: window.scrollY }, "");
+    history.pushState({ previousView: view, filters: nextFilters }, "", href);
+    setPreviousView(view);
+  }
+
+  type RouteOptions = { id?: string | null; columns?: PlayerColumns; scope?: "through" | "matchday" };
+
+  function replaceUrl(nextFilters: Filters, nextView: View, id: string | null) {
+    history.replaceState({ ...history.state, filters: nextFilters }, "", urlFor(nextFilters, nextView, { id }));
+  }
+
+  function urlFor(nextFilters: Filters, nextView: View, { id, columns = playerColumns, scope = overviewScope }: RouteOptions = {}) {
+    const params = isInfoView(nextView) ? new URLSearchParams() : new URLSearchParams(nextFilters);
     if (nextView === "players" && columns === "history") params.set("columns", "history");
-    if (nextView === "player" && nextPlayer) params.set("player", nextPlayer);
-    if (nextView === "team" && nextTeam) params.set("team", nextTeam);
-    if (nextView === "match" && nextMatch) params.set("match", nextMatch);
-    window.history.replaceState({}, "", hrefForView(nextView, params));
+    if (id && (nextView === "player" || nextView === "team" || nextView === "match")) params.set(nextView, id);
+    if (nextView === "table" && scope === "matchday") params.set("scope", scope);
+    return hrefForView(nextView, params);
+  }
+
+  function setOverviewScope(scope: "through" | "matchday") {
+    setScope(scope);
+    navigate(filters, "table", { scope });
   }
 
   function updatePlayerColumns(columns: PlayerColumns) {
     setPlayerColumns(columns);
-    syncUrl(filters, "players", null, null, columns);
-  }
-
-  function replaceMatch(id: string) {
-    setMatchId(id);
-    syncUrl(filters, "match", null, null, playerColumns, id);
-    scrollToTop();
-  }
-
-  function rememberCurrentLocation() {
-    setBackStack((stack) => [...stack, { view, filters: { ...filters }, playerId, teamId, matchId, scrollY: window.scrollY }]);
+    navigate(filters, "players", { columns });
   }
 
   function scrollToTop() {
@@ -164,7 +178,7 @@ export function useAppModel() {
       ? String(latestAvailableRound(season))
       : String(Math.min(Number(next.round), season.roundCount));
     setFilters(next);
-    syncUrl(next, view, playerId, teamId);
+    navigate(next, view, { id: detailId });
   }
 
   function updateTeamSeason(value: string) {
@@ -177,7 +191,7 @@ export function useAppModel() {
       round: String(Math.max(1, season.latestRound)),
     };
     setFilters(next);
-    syncUrl(next, "team", null, teamId);
+    navigate(next, "team", { id: teamId });
   }
 
   function updatePlayerSeason(value: string) {
@@ -190,70 +204,53 @@ export function useAppModel() {
       round: String(Math.max(1, season.latestRound)),
     };
     setFilters(next);
-    syncUrl(next, "player", playerId, null);
+    navigate(next, "player", { id: playerId });
   }
 
   function setView(next: NavView) {
-    const overviewSeason = requestedSeason && latestImportedRound(requestedSeason) > 0
-      ? requestedSeason
-      : latestPublishedSeason;
-    const nextFilters = next === "table" && latestPublishedSeason
-      ? { ...filters, season: String(latestPublishedSeason.startYear), round: String(Math.max(1, latestPublishedSeason.latestRound)) }
-      : (next === "overview" || next === "matchday") && overviewSeason
-        ? { ...filters, season: String(overviewSeason.startYear), round: String(latestAvailableRound(overviewSeason)) }
-        : filters;
+    const fallback = requestedSeason && latestImportedRound(requestedSeason) === 0 && latestPublishedSeason;
+    const nextFilters = fallback && ["table", "overview", "standings", "matchday"].includes(next)
+      ? { ...filters, season: String(fallback.startYear), round: String(latestAvailableRound(fallback)) }
+      : filters;
     if (nextFilters !== filters) setFilters(nextFilters);
     setViewState(next);
     setPlayerId(null);
     setTeamId(null);
     setMatchId(null);
-    setBackStack([]);
-    syncUrl(nextFilters, next, null, null);
+    navigate(nextFilters, next);
     scrollToTop();
   }
 
   function openPlayer(id: string) {
-    rememberCurrentLocation();
+    setMatchId(null);
     setPlayerId(id);
     setTeamId(null);
     setViewState("player");
-    syncUrl(filters, "player", id, null);
+    navigate(filters, "player", { id });
     scrollToTop();
   }
 
   function openMatch(id: string) {
-    rememberCurrentLocation();
     setPlayerId(null);
     setTeamId(null);
     setMatchId(id);
     setViewState("match");
-    syncUrl(filters, "match", null, null, playerColumns, id);
+    navigate(filters, "match", { id });
     scrollToTop();
   }
 
   function openTeam(id: string) {
-    rememberCurrentLocation();
+    setMatchId(null);
     setPlayerId(null);
     setTeamId(id);
     setViewState("team");
-    syncUrl(filters, "team", null, id);
+    navigate(filters, "team", { id });
     scrollToTop();
   }
 
   function goBack(fallback: NavView) {
-    const previous = backStack.at(-1);
-    if (!previous) {
-      setView(fallback);
-      return;
-    }
-    setBackStack((stack) => stack.slice(0, -1));
-    setFilters(previous.filters);
-    setPlayerId(previous.playerId);
-    setTeamId(previous.teamId);
-    setMatchId(previous.matchId);
-    setViewState(previous.view);
-    syncUrl(previous.filters, previous.view, previous.playerId, previous.teamId, playerColumns, previous.matchId);
-    restoreScrollPosition(previous.scrollY);
+    if (previousView) history.back();
+    else setView(fallback);
   }
 
   const infoTitle: Record<InfoView, string> = {
@@ -278,8 +275,7 @@ export function useAppModel() {
       : view === "overview"
         ? "Tabellenstand, Verlauf und Form"
         : `${selectedSeason?.displayName ?? "Gewählte Saison"} · Spieltag ${filters.round}`;
-  const navActive: NavView | null = isInfoView(view) ? null : view === "player" ? "players" : view === "team" ? "teams" : view === "match" ? "overview" : view;
-  const previousView = backStack.at(-1)?.view;
+  const navActive: NavView | null = isInfoView(view) ? null : view === "player" ? "players" : view === "team" ? "teams" : view === "match" ? "matchday" : view;
   const backLabel = previousView ? `Zurück ${viewBackLabel(previousView)}` : view === "team" ? "Zurück zu den Mannschaften" : view === "match" ? "Zurück zum Überblick" : "Zurück zu den Spielern";
   return {
     view, navActive, setView, filters, title,
@@ -289,6 +285,5 @@ export function useAppModel() {
     selectedSeason, openPlayer, openTeam, hasSeasonPoints, hasPreviousSeason,
     playerColumns, updatePlayerColumns, playerId, backLabel,
     goBack, teamId, openMatch, matchId,
-    replaceMatch,
   };
 }

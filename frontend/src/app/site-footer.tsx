@@ -7,7 +7,7 @@ import { infoLinks } from "./navigation-items";
 export function SiteFooter({ currentView, filters, onView }: { currentView: View; filters: Filters; onView: (view: NavView) => void }) {
   const links: { view: NavView; label: string }[] = [
     ...infoLinks,
-    { view: "table", label: "Tabellen" },
+    { view: "table", label: "Wertungen" },
     { view: "players", label: "Spieler" },
     { view: "teams", label: "Mannschaften" },
   ];

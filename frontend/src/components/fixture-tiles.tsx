@@ -1,4 +1,3 @@
-import { EntityLink } from "./entity-link";
 import { LogoTile, MatchTiles } from "@gruberb/fun-ui";
 import type { LeagueTableTeam } from "../types/models";
 
@@ -12,19 +11,19 @@ export function FixtureTiles({ matches, currentId, onMatch }: { matches: TileMat
       {matches.map((match) => {
         const played = match.homeScore != null && match.awayScore != null;
         const label = `${match.home.name} ${played ? `${match.homeScore}:${match.awayScore}` : "gegen"} ${match.away.name}: Spielbericht öffnen`;
-        return <li key={match.id}><div className="fui-match-tile" aria-current={match.id === currentId ? "true" : undefined}>
-          <button className="text-link fui-match-tile__time" onClick={() => onMatch(match.id)} aria-label={label}>{formatTileSlot(match.scheduledAt)}</button>
+        return <li key={match.id}><button type="button" onClick={() => onMatch(match.id)} aria-label={label} className="fui-match-tile" aria-current={match.id === currentId ? "true" : undefined}>
+          <span className="fui-match-tile__time">{formatTileSlot(match.scheduledAt)}</span>
           {(["home", "away"] as const).map((side) => {
             const team = match[side];
             const score = side === "home" ? match.homeScore : match.awayScore;
             const opponentScore = side === "home" ? match.awayScore : match.homeScore;
             return <span key={side} className={`fui-match-tile__team${score != null && opponentScore != null && score > opponentScore ? " is-winner" : ""}`}>
               <LogoTile code={team.code} url={team.logoUrl} />
-              <EntityLink kind="team" id={team.id}>{team.code}</EntityLink>
-              <b><button className="text-link" onClick={() => onMatch(match.id)} aria-label={label}>{played ? score : "–"}</button></b>
+              <span>{team.code}</span>
+              <b>{played ? score : "–"}</b>
             </span>;
           })}
-        </div></li>;
+        </button></li>;
       })}
     </MatchTiles>
   );

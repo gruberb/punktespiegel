@@ -2,6 +2,15 @@
 
 Alle wesentlichen Änderungen an Punktespiegel werden in dieser Datei dokumentiert.
 
+## [1.35.0] – 2026-12-16
+
+### Geändert
+
+- Der Überblick gruppiert Mannschaften und Spieler in getrennten Karten und zeigt die Ligatabelle. Die Spielerwertungen für Punkte, Tore, Vorlagen und Weiße Westen gelten für die Saison bis zum gewählten Spieltag.
+- „Spieltag“ zeigt die Ergebnisse, Tore, Statistiken und Ranglisten des gewählten Spieltags. Die Mannschaftswertung zeigt alle Vereine. Die Spieltagsrangliste ist gleich hoch und zeigt die Punkte ohne horizontales Scrollen.
+- „Ligatabelle“ bündelt Tabellenvarianten, Form und direkte Vergleiche. „Wertungen“ enthält die Managerpunkte.
+- Jede Partie öffnet sich über die gesamte Spielkachel. Eigene Pfade für Detailseiten unterstützen Direktlinks sowie Zurück und Vorwärts im Browser.
+
 ## [1.34.0] – 2026-11-06
 
 ### Geändert

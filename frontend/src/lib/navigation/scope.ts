@@ -15,13 +15,7 @@ export function isInfoView(view: View): view is InfoView {
   return infoViews.includes(view as InfoView);
 }
 
-export function scopeQuery(filters: Filters, includeRound = true) {
-  const params = new URLSearchParams({ league: filters.league, season: filters.season });
-  if (includeRound) params.set("round", filters.round);
-  return params;
-}
-
 export function viewHref(view: NavView, filters: Filters) {
-  const params = isInfoView(view) ? new URLSearchParams() : scopeQuery(filters, view === "table");
+  const params = isInfoView(view) ? new URLSearchParams() : new URLSearchParams(filters);
   return hrefForView(view, params);
 }

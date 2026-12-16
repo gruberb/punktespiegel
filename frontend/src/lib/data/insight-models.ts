@@ -1,4 +1,4 @@
-import type { RoundInsights } from "../../types/models";
+import type { InsightCard, InsightSubject, LeagueTableTeam, MatchdayFixture, RoundInsights } from "../../types/models";
 import type { SeasonIndex } from "./contracts";
 
 // Older generated insights omit navigation IDs. Resolve them from canonical
@@ -27,4 +27,27 @@ export function linkInsights(insights: RoundInsights, index: SeasonIndex): Round
       ? { ...card, visual: { ...visual, rows: visual.rows.map(linkRow) } }
       : { ...card, visual: { ...visual, rows: visual.rows.map(linkRow) } };
   }) };
+}
+
+// Generated insights are optional, and their selection can omit the goals card.
+export function roundGoals(fixtures: MatchdayFixture[]): InsightCard | null {
+  const team = ({ id, name, code, logoUrl }: LeagueTableTeam): InsightSubject =>
+    ({ kind: "team", id, name, short: code, imageUrl: logoUrl ?? undefined });
+  let goals = 0;
+  const matches = [];
+  const values: ("H" | "U" | "A")[] = [];
+  for (const { id, home, away, homeScore, awayScore } of fixtures) {
+    if (homeScore == null || awayScore == null) continue;
+    goals += homeScore + awayScore;
+    values.push(homeScore > awayScore ? "H" : homeScore === awayScore ? "U" : "A");
+    matches.push({ matchId: id, home: team(home.team), away: team(away.team), score: `${homeScore}:${awayScore}` });
+  }
+  if (!matches.length) return null;
+  const average = (goals / matches.length).toLocaleString("de-DE", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return {
+    id: "round-goals", kind: "roundGoals", title: "Tore", category: "Spieltag", question: "",
+    answer: `${goals} · Ø ${average}`, detailLabel: "Heim / Remis / Auswärts",
+    detail: ["H", "U", "A"].map(result => values.filter(value => value === result).length).join(" / "),
+    visual: { type: "outcomes", label: "Ausgang je Spiel", values, matches },
+  };
 }

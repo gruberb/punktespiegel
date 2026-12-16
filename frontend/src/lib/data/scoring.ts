@@ -67,7 +67,8 @@ function emptyAccumulator(): PlayerAccumulator {
   };
 }
 
-export function summarizePlayers(index: SeasonIndex, round: number): { players: Player[]; appearances: Map<string, number> } {
+export function summarizePlayers(index: SeasonIndex, round: number): { players: Player[]; roundPlayers: Player[]; appearances: Map<string, number> } {
+  const roundTeams = new Map<string, string>();
   const metrics = new Map<string, PlayerAccumulator>();
   for (const score of index.season.scores) {
     const match = index.matches.get(score.matchId);
@@ -90,6 +91,7 @@ export function summarizePlayers(index: SeasonIndex, round: number): { players: 
       value.gradedMatches += 1;
     }
     if (exact) {
+      roundTeams.set(score.playerId, score.teamId);
       value.roundPoints += score.totalPoints;
       value.roundGoals += score.goals;
       value.roundAssists += score.assists;
@@ -148,7 +150,14 @@ export function summarizePlayers(index: SeasonIndex, round: number): { players: 
       value: player.priceM > 0 && player.priceM < 999 ? value.points / player.priceM : null,
     };
   });
-  return { players, appearances: new Map([...metrics].map(([id, value]) => [id, value.appearances])) };
+  // A transfer can change the profile club after the selected matchday.
+  const roundPlayers = players.map(player => {
+    const team = index.teams.get(roundTeams.get(player.id) ?? player.teamId);
+    return team && team.id !== player.teamId
+      ? { ...player, teamId: team.id, team: team.name, teamCode: team.code, logoUrl: team.logoUrl }
+      : player;
+  });
+  return { players, roundPlayers, appearances: new Map([...metrics].map(([id, value]) => [id, value.appearances])) };
 }
 
 type LeaderboardMetric = "goals" | "assists" | "cleanSheets" | "starterPoints" | "cardDeductions" | "mvpAwards" | "jokerAwards";

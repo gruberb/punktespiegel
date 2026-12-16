@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { faqItems, siteBaseUrl } from "../config/site";
-import { pathForView } from "../lib/navigation/routes";
+import { hrefForView } from "../lib/navigation/routes";
 import type { Filters, View } from "../lib/navigation/scope";
 import { isInfoView } from "../lib/navigation/scope";
 import type { Catalog } from "../types/models";
@@ -15,6 +15,10 @@ export function usePageMetadata({ catalog, filters, matchId, playerId, teamId, v
         description: `Alle Ergebnisse von Spieltag ${filters.round} der ${leagueName} ${seasonName} mit Spieler des Tages, Elf des Tages, Torschützen, Scorern und Notenbesten.`,
       },
       overview: {
+        title: `Überblick ${leagueName} ${seasonName}`,
+        description: "Spitzenplätze, Abstiegskampf, Form und die besten Spieler nach Toren und Managerpunkten.",
+      },
+      standings: {
         title: `Tabelle & Formkurve ${leagueName} ${seasonName}`,
         description: `Tabelle der ${leagueName} ${seasonName} nach Spieltag: Platzierungsverlauf, Form der letzten fünf Spiele und Kreuztabelle aller Paarungen.`,
       },
@@ -39,7 +43,7 @@ export function usePageMetadata({ catalog, filters, matchId, playerId, teamId, v
         description: `kicker-Noten, Torschützen, Vorlagen, Aufstellung und Managerpunkte eines Spiels der ${leagueName} ${seasonName}.`,
       },
       table: {
-        title: `kicker Manager Tabellen ${leagueName} ${seasonName}`,
+        title: `kicker Manager Wertungen ${leagueName} ${seasonName}`,
         description: `Aktuelle kicker-Noten und Managerpunkte der ${leagueName} ${seasonName}: Ranglisten nach Spielern, Positionen und Mannschaften.`,
       },
       about: {
@@ -60,16 +64,17 @@ export function usePageMetadata({ catalog, filters, matchId, playerId, teamId, v
       },
     } satisfies Record<View, { title: string; description: string }>)[view];
 
-    const canonical = new URL(pathForView(view), siteBaseUrl);
+    const params = new URLSearchParams();
     if (!isInfoView(view)) {
-      canonical.searchParams.set("league", filters.league);
-      canonical.searchParams.set("season", filters.season);
-      if (view === "table") canonical.searchParams.set("round", filters.round);
-      if (view === "player" && playerId) canonical.searchParams.set("player", playerId);
-      if (view === "team" && teamId) canonical.searchParams.set("team", teamId);
-      if (view === "match" && matchId) canonical.searchParams.set("match", matchId);
+      params.set("league", filters.league);
+      params.set("season", filters.season);
+      if (["overview", "standings", "matchday", "table"].includes(view)) params.set("round", filters.round);
+      if (view === "player" && playerId) params.set("player", playerId);
+      if (view === "team" && teamId) params.set("team", teamId);
+      if (view === "match" && matchId) params.set("match", matchId);
     }
 
+    const canonical = new URL(hrefForView(view, params), siteBaseUrl);
     document.title = `${seo.title} | Punktespiegel`;
     document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute("href", canonical.href);
     const metadata: ["name" | "property", string, string][] = [

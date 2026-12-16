@@ -18,7 +18,8 @@ export const teamMetrics: { key: TeamMetric; label: string; short: string; leade
 export function TeamRanking({ teams, matchday, scope, onTeam, expanded = false }: { teams: TeamScore[]; matchday: number; scope: "through" | "matchday"; onTeam: (id: string) => void; expanded?: boolean }) {
   const [metric, setMetric] = useState<TeamMetric>("overall");
   const listRef = useRef<HTMLOListElement>(null);
-  const sorted = useMemo(() => [...teams].sort((a, b) => b[metric] - a[metric]), [teams, metric]);
+  const sorted = useMemo(() => [...teams].sort((a, b) =>
+    Number(a.sampleSize === 0) - Number(b.sampleSize === 0) || b[metric] - a[metric]), [teams, metric]);
   const selectedMetric = teamMetrics.find((item) => item.key === metric) ?? teamMetrics[0];
   useEffect(() => { listRef.current?.scrollTo({ top: 0 }); }, [teams, metric, matchday, scope]);
   return (
@@ -35,10 +36,12 @@ function TeamRankingRow({ team, index, metric, selectedMetric, matchday, scope, 
   const hover = useHoverCard<HTMLLIElement>();
   return (
     <li ref={hover.ref} role="button" tabIndex={0} onClick={() => onTeam(team.id)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); onTeam(team.id); } }} {...hover.handlers}>
-      <span className="rank">{index + 1}</span>
+      <span className="rank">{team.sampleSize ? index + 1 : "–"}</span>
       <LogoTile code={team.code} url={team.logoUrl} />
       <strong>{team.name}</strong>
-      <span className="metric-number">{team[metric] || "—"} <small>Pkt.</small></span>
+      <span className="metric-number">{team.sampleSize
+        ? <>{team[metric]} <small>Pkt.</small></>
+        : <small>Offen</small>}</span>
       <HoverCard hover={hover} label={team.name} preferredWidth={410}>
         <PlayerScoreList title={team.name} note={`${selectedMetric.label} · ${scope === "through" ? `bis Spieltag ${matchday}` : `nur Spieltag ${matchday}`}`} players={team.topPlayers[selectedMetric.leaders]} />
       </HoverCard>

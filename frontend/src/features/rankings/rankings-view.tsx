@@ -10,8 +10,8 @@ import { TeamRanking } from "../../components/team-scores";
 import type { NavView } from "../../lib/navigation/scope";
 import type { Dashboard, Player, Position } from "../../types/models";
 import { OverviewBestEleven } from "../../components/best-eleven-card";
-import type { RankingMetric } from "./player-ranking";
-import { OverviewPlayerTable, PlayerRanking } from "./player-ranking";
+import type { RankingMetric } from "../../components/player-ranking";
+import { OverviewPlayerTable, PlayerRanking } from "../../components/player-ranking";
 
 type RankingsViewProps = {
   scope: "through" | "matchday";

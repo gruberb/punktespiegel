@@ -13,11 +13,11 @@ export const api = {
   catalog: (signal?: AbortSignal) => abortable(catalogCache.then(({ leagues, seasons }) => ({ leagues, seasons })), signal),
   dashboard: (params: URLSearchParams, signal?: AbortSignal) => abortable(loadSeason(params).then((index): Dashboard => {
     const round = selectedRound(params, index.season);
-    const { players } = summarizePlayers(index, round);
+    const { players, roundPlayers } = summarizePlayers(index, round);
     return {
       context: { league: index.season.leagueCode, season: index.season.displayName, round, lastSyncedAt: index.season.generatedAt, playerCount: index.season.players.length },
       leaderboards: buildLeaderboards(players, false),
-      matchdayLeaderboards: buildLeaderboards(players, true),
+      matchdayLeaderboards: buildLeaderboards(roundPlayers, true),
       seasonTeams: buildTeamScores(index, { kind: "through", round }),
       matchdayTeams: buildTeamScores(index, { kind: "exact", round }),
     };

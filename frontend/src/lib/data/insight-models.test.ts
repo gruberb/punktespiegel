@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { SeasonIndex } from "./contracts";
 import type { InsightCard, RoundInsights } from "../../types/models";
-import { linkInsights } from "./insight-models.ts";
+import { linkInsights, roundGoals } from "./insight-models.ts";
 
 const matches = [
   { id: "home", round: 1, homeTeamId: "a", awayTeamId: "b" },
@@ -40,4 +40,20 @@ test("missing or ambiguous fixtures do not create misleading links", () => {
   visual.rows[0].round = 1;
   const ambiguous = linkInsights({ round: 1, facts: [], cards: [card(visual)] }, duplicate).cards[0].visual;
   assert.equal(ambiguous.type === "results" && ambiguous.rows[0].matchId, undefined);
+});
+
+test("goals use completed fixtures only, including scoreless draws and exact match links", () => {
+  const fixture = (id: string, homeScore: number | null, awayScore: number | null) => ({
+    id, homeScore, awayScore, scheduledAt: null, state: "",
+    home: { team: { id: "a", name: "A", code: "A", logoUrl: null }, goals: [], assists: [] },
+    away: { team: { id: "b", name: "B", code: "B", logoUrl: null }, goals: [], assists: [] },
+  });
+  const open = fixture("open", null, null);
+  assert.equal(roundGoals([open]), null);
+  const result = roundGoals([fixture("home", 3, 1), open, fixture("draw", 0, 0), fixture("away", 1, 3)]);
+  assert.equal(result?.answer, "8 · Ø 2,7");
+  assert.equal(result?.detail, "1 / 1 / 1");
+  assert.ok(result?.visual.type === "outcomes");
+  assert.deepEqual(result.visual.values, ["H", "U", "A"]);
+  assert.deepEqual(result.visual.matches?.map(match => match.matchId), ["home", "draw", "away"]);
 });

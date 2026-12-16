@@ -1,10 +1,10 @@
-import { EntityLink } from "../../components/entity-link";
+import { EntityLink } from "./entity-link";
 import type { DataTableColumn } from "@gruberb/fun-ui";
 import { DataTable } from "@gruberb/fun-ui";
-import { Empty } from "../../components/feedback";
-import { PlayerName, PlayerPortrait, positionName } from "../../components/player-identity";
-import type { Player } from "../../types/models";
-import { formatCardCounts, formatPenalty } from "../../utils/format";
+import { Empty } from "./feedback";
+import { PlayerName, PlayerPortrait, positionName } from "./player-identity";
+import type { Player } from "../types/models";
+import { formatCardCounts, formatPenalty } from "../utils/format";
 
 export type RankingMetric = "points" | "grade" | "goals" | "assists" | "cleanSheets" | "starterPoints" | "cardDeductions" | "mvpAwards" | "jokerAwards";
 

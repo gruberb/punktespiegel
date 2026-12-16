@@ -1,33 +1,41 @@
-import { useHoverCard } from "../../components/hover-card";
+import type { ReactNode } from "react";
+import { useHoverCard } from "./hover-card";
 import type { StickerShape } from "@gruberb/fun-ui";
 import { Crosshair, FormChip, LogoTile, Sticker } from "@gruberb/fun-ui";
-import type { PopoverTeam } from "../../components/match-popover";
-import { MatchPopover } from "../../components/match-popover";
-import { PlayerPortrait } from "../../components/player-identity";
-import type { InsightCard as InsightCardData, InsightFact, InsightSubject, InsightVisual as InsightVisualData } from "../../types/models";
-import { formOutcome } from "../../utils/football";
-import { initialsOf } from "../../utils/format";
+import type { PopoverTeam } from "./match-popover";
+import { MatchPopover } from "./match-popover";
+import { PlayerPortrait } from "./player-identity";
+import type { InsightCard as InsightCardData, InsightFact, InsightSubject, InsightVisual as InsightVisualData } from "../types/models";
+import { formOutcome } from "../utils/football";
+import { initialsOf } from "../utils/format";
+
+export function InsightTile({ title, category, shape, children }: {
+  title: string; category: string; shape: StickerShape; children: ReactNode;
+}) {
+  return <article className="insight-card">
+    <header><h2>{title}</h2><span>{category}</span></header>
+    {children}
+    <Sticker shape={shape} />
+    <Crosshair />
+  </article>;
+}
 
 export function InsightCards({ cards, onTeam, onPlayer, onMatch }: { cards: InsightCardData[]; onMatch: (id: string) => void; onTeam: (id: string) => void; onPlayer: (id: string) => void }) {
   return (
-    <section className="insight-band fui-grid-paper" aria-label="Spieltag auf einen Blick">
+    <div className="matchday-goals fui-grid-paper">
       {cards.map((card) => (
-        <article className="insight-card" key={card.id}>
-          <header><h2>{card.title}</h2><span>{card.category}</span></header>
+        <InsightTile key={card.id} title={card.title} category={card.category} shape={stickerShapes[card.kind] ?? "trophy"}>
+          <div className="insight-subject">
+            {card.subject && <SubjectMedia subject={card.subject} onTeam={onTeam} onPlayer={onPlayer} />}
+            {card.subject ? <button className="text-link" onClick={() => (card.subject!.kind === "team" ? onTeam : onPlayer)(card.subject!.id)}>{card.answer}</button> : <span>{card.answer}</span>}
+          </div>
           <dl>
-            <div className="insight-beside-sticker"><dt>Frage</dt><dd className="insight-question">{card.question}</dd></div>
-            <div className="insight-beside-sticker"><dt>Ergebnis</dt><dd className="insight-answer">
-              {card.subject && <SubjectMedia subject={card.subject} onTeam={onTeam} onPlayer={onPlayer} />}
-              {card.subject ? <button className="text-link" onClick={() => (card.subject!.kind === "team" ? onTeam : onPlayer)(card.subject!.id)}>{card.answer}</button> : <span>{card.answer}</span>}
-            </dd></div>
             <div><dt>{card.detailLabel}</dt><dd>{card.detail}</dd></div>
             <div><dt>{card.visual.label}</dt><dd><InsightVisual visual={card.visual} onTeam={onTeam} onMatch={onMatch} /></dd></div>
           </dl>
-          <Sticker shape={stickerShapes[card.kind] ?? "trophy"} />
-          <Crosshair />
-        </article>
+        </InsightTile>
       ))}
-    </section>
+    </div>
   );
 }
 
@@ -66,10 +74,8 @@ function OutcomeSquare({ value, match, onMatch, onTeam }: { value: "H" | "U" | "
   );
 }
 
-export function InsightFacts({ round, facts, onTeam, onPlayer }: { round: number; facts: InsightFact[]; onTeam: (id: string) => void; onPlayer: (id: string) => void }) {
+export function InsightFacts({ facts, onTeam, onPlayer }: { facts: InsightFact[]; onTeam: (id: string) => void; onPlayer: (id: string) => void }) {
   return (
-    <section className="tabelle-block">
-      <div className="section-copy"><p className="fui-kicker">Spieltag {round}</p><h2>Der Spieltag in Zahlen</h2></div>
       <div className="insight-facts">
         {facts.map((fact) => (
           <article className="insight-fact" key={fact.id}>
@@ -80,7 +86,6 @@ export function InsightFacts({ round, facts, onTeam, onPlayer }: { round: number
           </article>
         ))}
       </div>
-    </section>
   );
 }
 

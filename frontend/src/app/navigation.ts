@@ -1,9 +1,7 @@
-import { viewFromPathname } from "../lib/navigation/routes";
+import { routeLocation, viewFromPathname } from "../lib/navigation/routes";
 import type { Filters, View } from "../lib/navigation/scope";
 import { infoViews } from "../lib/navigation/scope";
 import type { Catalog } from "../types/models";
-
-export type ViewLocation = { view: View; filters: Filters; playerId: string | null; teamId: string | null; matchId: string | null; scrollY: number };
 
 export function initialFilters(): Filters {
   const params = new URLSearchParams(window.location.search);
@@ -20,10 +18,10 @@ export function requestedInitialRound() {
 }
 
 export function initialView(): View {
-  const params = new URLSearchParams(window.location.search);
+  const { pathname, params } = routeLocation(window.location);
   const playerId = params.get("player");
   const teamId = params.get("team");
-  const pathView = viewFromPathname(window.location.pathname, playerId, teamId);
+  const pathView = viewFromPathname(pathname, playerId, teamId);
   const legacyView = params.get("view");
   const value = pathView === "overview" && legacyView ? legacyView : pathView ?? legacyView;
   if (value === "player" && !params.get("player")) return "players";
@@ -31,7 +29,7 @@ export function initialView(): View {
   if (value === "match" && !params.get("match")) return "overview";
   if (value === "top") return "players";
   if (value === "history") return "table";
-  return (["overview", "matchday", "table", "players", "player", "teams", "team", "match", ...infoViews] as View[]).includes(value as View)
+  return (["overview", "standings", "matchday", "table", "players", "player", "teams", "team", "match", ...infoViews] as View[]).includes(value as View)
     ? (value as View)
     : "overview";
 }
@@ -80,7 +78,8 @@ export function viewBackLabel(view: View) {
     teams: "zu den Mannschaften",
     team: "zur Mannschaft",
     match: "zum Spiel",
-    table: "zu den Tabellen",
+    standings: "zur Ligatabelle",
+    table: "zu den Wertungen",
     about: "zu Über Punktespiegel",
     methodology: "zu Daten & Methodik",
     sources: "zu den Quellen",

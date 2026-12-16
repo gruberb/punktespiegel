@@ -26,7 +26,7 @@ frontend/
       site-footer.tsx        Footer mit Navigation
     features/
       standings/             Überblick: Ligatabelle, Form, Verlauf, Kreuztabelle
-      rankings/              Tabellen: Managerpunkte, Ranglisten und beste Elf
+      rankings/              Wertungen: Managerpunkte, Ranglisten und beste Elf
       matchday/              Ergebnisse und kompakter Spieltagsbericht
       matches/               Einzelner Spielbericht mit Aufstellungen
       players/               Spielerliste und Spielerprofil mit Karriere und News
@@ -185,22 +185,22 @@ Der Zurück-Button stellt den gespeicherten Ort und die Scrollposition wieder he
 | --- | --- | --- |
 | Liga, Saison, Spieltag, Ansicht und Detail-IDs | `useAppModel` | Solange die App geöffnet ist; relevante Werte stehen zusätzlich in der URL |
 | Spieler-Spaltenmodus | `useAppModel` | In der URL als `columns=history` teilbar |
-| Rücksprungorte und Scrollpositionen | `useAppModel` | Interner Stapel; Hauptnavigation leert ihn |
+| Rücksprungorte und Scrollpositionen | `useAppModel` | Eintrag im Browserverlauf |
 | Suchtext, Positionsfilter, Sortierung, Profil-Tab | jeweilige Feature-Komponente | Lokaler React-Zustand; beim Unmount verworfen |
 | Geladene Daten, Ladezustand und Fehler | `useResource` je Abfrage | Bis Loaderwechsel oder Unmount |
 | Heruntergeladene Snapshots | `snapshots.ts` | Promise-Cache für die gesamte Seitenladung |
 | Abgeleitete Tabellen und Summen | Datenadapter beziehungsweise Feature | Aus den Eingaben berechnet, kein zusätzlicher globaler Store |
 
-Die URL wird mit `history.replaceState` synchronisiert. Der interne
-Zurück-Button ist deshalb kein Browser-History-Router. Browser-Zurück erzeugt
-keine Navigation zwischen allen vorherigen App-Auswahlen. Dieses bestehende
-Verhalten wurde bei der Umstrukturierung beibehalten.
+Die App schreibt Ansichts- und Filterwechsel mit `history.pushState` in den
+Browserverlauf. `replaceState` korrigiert die Startauswahl und speichert vor
+der Navigation die Scrollposition. Bei `popstate` liest `useAppModel` Pfad,
+Filter und Detail-ID erneut. Der Zurück-Button verwendet denselben Verlauf.
+Bei einem direkten Einstieg führt er zur zugehörigen Übersicht.
 
-Die sichtbaren Namen unterscheiden sich teilweise von alten Route-IDs:
-`overview` auf `/` zeigt die Ligatabelle (`standings`), während `table` auf
-`/tabelle` Manager-Ranglisten (`rankings`) zeigt. Die alten Links bleiben gültig.
-Pfade und Legacy-Aliase stehen in `lib/navigation/routes.ts`; der Vite-Build
-schreibt dazu statische HTML-Einstiegspunkte.
+`/` zeigt Ranglistenkarten und eine kompakte Ligatabelle, `/ligatabelle` die Detailtabellen
+und `/wertungen` die Manager-Ranglisten. `/tabelle` bleibt als Alias erhalten.
+Der Vite-Build schreibt statische Einstiegspunkte für Hauptseiten und
+Detailpfade aus den Saisondateien.
 
 ## Laden, Abbruch und Fehler
 
@@ -230,7 +230,7 @@ von React StrictMode.
 | Saison hat eine unbekannte `schemaVersion` | Datenadapter lehnt die Datei ab |
 | Spieler, Verein oder Spiel fehlt | Klarer Fehler aus dem jeweiligen Modell |
 | Spieltag liegt außerhalb der Saison | `selectedRound` lehnt die Abfrage ab |
-| Spieltagstexte fehlen | Tabelle bleibt nutzbar; Karten entfallen |
+| Spieltagstexte fehlen | Die Torkarte nutzt die Spielergebnisse, optionale Kennzahlen entfallen |
 | Profil- oder Karriere-Snapshot fehlt | Saisondatei, danach Legacy-Datei als Fallback; fehlender Zusatzblock entfällt |
 | News-Datei fehlt | Nachrichtenmodell zeigt den fehlgeschlagenen Datenstand |
 | Keine vollständige beste Elf möglich | Ranglistenkarte zeigt den Hinweis; optionaler Spieltagsblock entfällt |
@@ -291,9 +291,9 @@ Spieler- und Mannschaftsprofile sind zusätzlich nach ihrer Entity-ID gekeyt.
 
 | Ansicht | Unabhängige Ladebereiche | Bleibt verfügbar |
 | --- | --- | --- |
-| Tabelle | Spieltag-Einblicke; Tabellen, Form und Saisonverlauf | Liga-, Saison- und Spieltagswahl |
+| Überblick und Ligatabelle | Ranglistenkarten, Tabellen, Form und Saisonverlauf | Liga-, Saison- und Spieltagswahl |
 | Ranglisten | Wertungen; beste Elf | Bereichsauswahl und bereits geladene Karten |
-| Spieltag | Ergebnisse; Wertungen; beste Elf | Filter und jeweils fertige Bereiche |
+| Spieltag | Ergebnisse, Tore und Kennzahlen, Wertungen; beste Elf | Filter und jeweils fertige Bereiche |
 | Spieler | Spielertabelle | Navigation; alte Tabelle sichtbar und gesperrt |
 | Mannschaften | Mannschaftstabelle | Navigation; alte Tabelle sichtbar und gesperrt |
 | Spielerprofil | Saisondaten; Historie; Profilzusätze | Profilkopf, Tabs, Historie und Zurück |

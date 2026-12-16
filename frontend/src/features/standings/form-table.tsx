@@ -51,10 +51,10 @@ export function FormTableCard({ standings, league, onTeam, onMatch }: { standing
   return (
     <section className="tabelle-block">
       <div className="section-copy cross-copy">
-        <div><p className="fui-kicker">Stand nach Spieltag {standings.context.round}</p><h2>{venue === "all" ? "Formtabelle" : venue === "home" ? "Heimtabelle" : "Auswärtstabelle"}</h2></div>
+        <div><p className="fui-kicker">Stand nach Spieltag {standings.context.round}</p><h2>{venue === "all" ? "Ligatabelle" : venue === "home" ? "Heimtabelle" : "Auswärtstabelle"}</h2></div>
         <Segmented ariaLabel="Tabellenart" value={selectedVenue} onChange={(id) => setVenue(id as typeof venue)} options={[{ value: "all", label: "Gesamt" }, { value: "home", label: "Heim" }, { value: "away", label: "Auswärts" }]} />
       </div>
-      {venue !== "all" ? <VenueTable rows={standings.venues[venue]} league={league} leagueName={standings.context.leagueName} venue={venue} onTeam={onTeam} /> : <DataTable
+      {venue !== "all" ? <CompactTable rows={standings.venues[venue]} league={league} leagueName={standings.context.leagueName} venue={venue} onTeam={onTeam} /> : <DataTable
         ariaLabel={`Tabelle der ${standings.context.leagueName}`}
         rows={rows}
         columns={columns}
@@ -68,7 +68,7 @@ export function FormTableCard({ standings, league, onTeam, onMatch }: { standing
   );
 }
 
-function VenueTable({ rows, league, leagueName, venue, onTeam }: { rows: VenueTableRow[]; league: string; leagueName: string; venue: "home" | "away"; onTeam: (id: string) => void }) {
+export function CompactTable({ rows, league, leagueName, venue, onTeam }: { rows: VenueTableRow[]; league: string; leagueName: string; venue?: "home" | "away"; onTeam: (id: string) => void }) {
   const columns: DataTableColumn<VenueTableRow>[] = [
     { id: "rank", label: "Platz", shortLabel: "#", render: (row) => { const zone = zoneForRank(league, row.rank); return <span className={`tabelle-rank${zone ? ` tabelle-rank-${zone.tone}` : ""}`}>{row.rank}</span>; } },
     { id: "team", label: "Verein", width: "30%", render: (row) => <div className="table-team tabelle-team"><LogoTile code={row.team.code} url={row.team.logoUrl} /><span><strong><span className="player-name-full">{row.team.name}</span><span className="player-name-short">{row.team.code}</span></strong></span></div> },
@@ -80,14 +80,14 @@ function VenueTable({ rows, league, leagueName, venue, onTeam }: { rows: VenueTa
     { id: "difference", label: "Tordifferenz", shortLabel: "TD", numeric: true, render: (row) => row.goalDifference > 0 ? `+${row.goalDifference}` : row.goalDifference },
     { id: "points", label: "Punkte", shortLabel: "Pkt", numeric: true, className: "fui-data-table__primary", render: (row) => row.points },
   ];
-  return <DataTable ariaLabel={`${venue === "home" ? "Heimtabelle" : "Auswärtstabelle"} der ${leagueName}`} rows={rows} columns={columns} getRowKey={(row) => row.team.id} emptyMessage="Für diese Auswahl liegen keine Tabellendaten vor." minWidth="760px" mobileMinWidth="520px" onRowClick={(row) => onTeam(row.team.id)} />;
+  return <DataTable ariaLabel={`${venue === "home" ? "Heimtabelle" : venue === "away" ? "Auswärtstabelle" : "Ligatabelle"} der ${leagueName}`} rows={rows} columns={columns} getRowKey={(row) => row.team.id} emptyMessage="Für diese Auswahl liegen keine Tabellendaten vor." minWidth="760px" mobileMinWidth="520px" onRowClick={(row) => onTeam(row.team.id)} />;
 }
 
 function trendTitle(trend: number | null) {
   return trend == null ? "Noch kein Vergleich möglich" : "Plätze gewonnen oder verloren gegenüber dem Stand vor fünf Spieltagen";
 }
 
-function FormEntryChip({ entry, team, matchId, onTeam, onMatch }: { entry: LeagueTableFormEntry; team: LeagueTableTeam; matchId?: string; onTeam: (id: string) => void; onMatch: (id: string) => void }) {
+export function FormEntryChip({ entry, team, matchId, onTeam, onMatch }: { entry: LeagueTableFormEntry; team: LeagueTableTeam; matchId?: string; onTeam: (id: string) => void; onMatch: (id: string) => void }) {
   const hover = useHoverCard<HTMLSpanElement>();
   // The entry's score is from this team's point of view; the popover shows it home side first.
   const [scored, conceded] = entry.score.split(":");

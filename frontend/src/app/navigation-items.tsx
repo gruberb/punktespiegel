@@ -4,7 +4,8 @@ import type { NavView } from "../lib/navigation/scope";
 export const nav = [
   { id: "overview", label: "Überblick" },
   { id: "matchday", label: "Spieltag" },
-  { id: "table", label: "Tabellen" },
+  { id: "standings", label: "Ligatabelle" },
+  { id: "table", label: "Wertungen" },
   { id: "players", label: "Spieler" },
   { id: "teams", label: "Mannschaften" },
 ] satisfies { id: NavView; label: string }[];
@@ -25,8 +26,12 @@ export const navMobile: Record<(typeof nav)[number]["id"], { label: string; icon
     label: "Spieltag",
     icon: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="1" /><path d="M3.5 9.5h17M8 3v4M16 3v4M8 13.5h2M14 13.5h2M8 16.5h2" /></svg>,
   },
+  standings: {
+    label: "Ligatabelle",
+    icon: <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1" /><path d="M3 9h18M3 14h18M9 4v16" /></svg>,
+  },
   table: {
-    label: "Tabellen",
+    label: "Wertungen",
     icon: <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 20V9.5h6V20" /><path d="M3.5 20v-6.7H9" /><path d="M20.5 20v-5.2H15" /><path d="M2.5 20h19" /></svg>,
   },
   players: {

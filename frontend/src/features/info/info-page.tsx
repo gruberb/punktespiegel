@@ -42,7 +42,7 @@ export function InfoPage({ view, filters, onView }: { view: InfoView; filters: F
         <section className="info-card"><h2>Drei Ligen, mehrere Saisons</h2><p>Bundesliga, 2. Bundesliga und 3. Liga verwenden dieselben Tabellen und Metriken. So lassen sich Positionen, Vereine und Spieltage konsistent vergleichen.</p></section>
         <section className="info-card"><h2>Unabhängig und transparent</h2><p>Punktespiegel ist ein unabhängiges Analyseprojekt und nicht mit kicker verbunden. Quellen, Datengrenzen und Aktualisierungswege werden offen beschrieben.</p></section>
       </div>
-      <nav className="info-actions" aria-label="Punktespiegel entdecken">{link("players", "Spielerdaten durchsuchen →")}{link("table", "Tabellen öffnen →")}{link("teams", "Mannschaften ansehen →")}</nav>
+      <nav className="info-actions" aria-label="Punktespiegel entdecken">{link("players", "Spielerdaten durchsuchen →")}{link("table", "Wertungen öffnen →")}{link("teams", "Mannschaften ansehen →")}</nav>
     </>}
 
     {view === "methodology" && <>

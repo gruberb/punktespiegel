@@ -1,3 +1,5 @@
+import { TeamRanking } from "../../components/team-scores";
+import { OverviewPlayerTable } from "../../components/player-ranking";
 import { ResourcePanel } from "../../components/resource-panel";
 import { OverviewBestEleven } from "../../components/best-eleven-card";
 import { EntityLink } from "../../components/entity-link";
@@ -9,7 +11,7 @@ import type { Filters } from "../../lib/navigation/scope";
 import type { Dashboard, Player } from "../../types/models";
 import { formatCardCounts } from "../../utils/format";
 
-export function MatchdayReport({ filters, round, onPlayer }: { filters: Filters; round: number; onPlayer: (id: string) => void }) {
+export function MatchdayReport({ filters, round, onTeam, onPlayer }: { filters: Filters; round: number; onTeam: (id: string) => void; onPlayer: (id: string) => void }) {
   const resource = useResource(useCallback(
     (signal: AbortSignal) => api.dashboard(new URLSearchParams({ league: filters.league, season: filters.season, round: String(round) }), signal),
     [filters.league, filters.season, round],
@@ -20,22 +22,32 @@ export function MatchdayReport({ filters, round, onPlayer }: { filters: Filters;
       <ResourcePanel resource={resource} label="Spieltag-Wertungen">{dashboard => <ReportData dashboard={dashboard} round={round} onPlayer={onPlayer} section="side" />}</ResourcePanel>
       <OverviewBestEleven league={filters.league} season={filters.season} round={round} scope="matchday" onPlayer={onPlayer} />
     </div>
-    <ResourcePanel resource={resource} label="Saison-Ranglisten">{dashboard => <ReportData dashboard={dashboard} round={round} onPlayer={onPlayer} section="lists" />}</ResourcePanel>
+    <ResourcePanel resource={resource} label="Spieltagsranglisten">{dashboard => (
+      <div className="day-rankings">
+        <article className="dashboard-card rank-list">
+          <header><h3>Spieltagsrangliste</h3><span>Managerpunkte · Spieltag {round}</span></header>
+          <OverviewPlayerTable players={dashboard.matchdayLeaderboards.overall} metric="points" scope="matchday" onPlayer={onPlayer} />
+        </article>
+        <article className="dashboard-card rank-list team-pulse-card">
+          <header><h3>Mannschaftswertung</h3><span>Managerpunkte · Spieltag {round}</span></header>
+          <TeamRanking expanded teams={dashboard.matchdayTeams} matchday={round} scope="matchday" onTeam={onTeam} />
+        </article>
+      </div>
+    )}</ResourcePanel>
+    <ResourcePanel resource={resource} label="Spieltag-Statistiken">{dashboard => <ReportData dashboard={dashboard} round={round} onPlayer={onPlayer} section="lists" />}</ResourcePanel>
   </section>;
 }
 
-function ReportData({dashboard, round, onPlayer, section}: {dashboard: Dashboard; round: number; onPlayer: (id: string) => void; section: "side" | "lists"}) {
-  const season = dashboard.leaderboards;
-  const spotlight = dashboard.matchdayLeaderboards.grades[0];
-  // kicker lists grade averages only for regulars: at least half of the matchdays so far.
-  const minimumGraded = Math.max(1, Math.ceil(round / 2));
-  const graded = season.grades.filter((player) => player.gradedMatches >= minimumGraded);
+function ReportData({ dashboard, round, onPlayer, section }: { dashboard: Dashboard; round: number; onPlayer: (id: string) => void; section: "side" | "lists" }) {
+  const day = dashboard.matchdayLeaderboards;
+  const spotlight = day.grades[0];
+  const graded = day.grades;
   const keepers = graded.filter((player) => player.position === "GK").slice(0, 8);
   const outfield = graded.filter((player) => player.position !== "GK").slice(0, 8);
-  const scorers = [...new Map([...season.goals, ...season.assists].map((player) => [player.id, player])).values()]
-    .sort((left, right) => right.goals + right.assists - (left.goals + left.assists) || right.goals - left.goals || left.name.localeCompare(right.name, "de"))
+  const scorers = [...new Map([...day.goals, ...day.assists].map((player) => [player.id, player])).values()]
+    .sort((left, right) => right.roundGoals + right.roundAssists - (left.roundGoals + left.roundAssists) || right.roundGoals - left.roundGoals || left.name.localeCompare(right.name, "de"))
     .slice(0, 8);
-  const sentOff = season.cardDeductions.slice(0, 5);
+  const sentOff = day.cardDeductions.filter(player => player.roundRedCards || player.roundYellowRedCards);
   return (
     <>
         {section === "side" && <div className="report-side">
@@ -52,15 +64,15 @@ function ReportData({dashboard, round, onPlayer, section}: {dashboard: Dashboard
             </dl>
           </div>}
           <div className="report-cards">
-            <span className="fui-kicker">Platzverweise · Saison</span>
-            {sentOff.length ? <ol>{sentOff.map((player) => <li key={player.id}><div className="entity-row" onClick={() => onPlayer(player.id)}><strong><EntityLink kind="player" id={player.id}>{player.name}</EntityLink></strong><small><EntityLink kind="team" id={player.teamId}>{player.team}</EntityLink> · {formatCardCounts(player.redCards, player.yellowRedCards)}</small></div></li>)}</ol> : <p>niemand</p>}
+            <span className="fui-kicker">Platzverweise · Spieltag {round}</span>
+            {sentOff.length ? <ol>{sentOff.map((player) => <li key={player.id}><div className="entity-row" onClick={() => onPlayer(player.id)}><strong><EntityLink kind="player" id={player.id}>{player.name}</EntityLink></strong><small><EntityLink kind="team" id={player.teamId}>{player.team}</EntityLink> · {formatCardCounts(player.roundRedCards, player.roundYellowRedCards)}</small></div></li>)}</ol> : <p>niemand</p>}
           </div>
         </div>}
       {section === "lists" && <div className="report-lists">
-        <RankList title="Torschützen" note="Saison · in Klammern: dieser Spieltag" rows={season.goals.slice(0, 8).map((player) => ({ player, value: String(player.goals), extra: player.roundGoals ? `(+${player.roundGoals})` : "" }))} onPlayer={onPlayer} />
-        <RankList title="Scorer" note="Tore + Vorlagen" rows={scorers.map((player) => ({ player, value: String(player.goals + player.assists), extra: `${player.goals}+${player.assists}` }))} onPlayer={onPlayer} />
-        <RankList title="Top-Torhüter" note={`Notenschnitt · ab ${minimumGraded} benoteten Spielen`} rows={keepers.map((player) => ({ player, value: player.averageGrade!.toFixed(2).replace(".", ","), extra: `${player.gradedMatches} Sp.` }))} onPlayer={onPlayer} />
-        <RankList title="Top-Feldspieler" note={`Notenschnitt · ab ${minimumGraded} benoteten Spielen`} rows={outfield.map((player) => ({ player, value: player.averageGrade!.toFixed(2).replace(".", ","), extra: `${player.gradedMatches} Sp.` }))} onPlayer={onPlayer} />
+        <RankList title="Torschützen" note="Tore am Spieltag" rows={day.goals.slice(0, 8).map((player) => ({ player, value: String(player.roundGoals), extra: "" }))} onPlayer={onPlayer} />
+        <RankList title="Scorer" note="Tore + Vorlagen" rows={scorers.map((player) => ({ player, value: String(player.roundGoals + player.roundAssists), extra: `${player.roundGoals}+${player.roundAssists}` }))} onPlayer={onPlayer} />
+        <RankList title="Top-Torhüter" note="Note am Spieltag" rows={keepers.map((player) => ({ player, value: player.roundGrade!.toFixed(2).replace(".", ","), extra: `${player.roundPoints} Pkt.` }))} onPlayer={onPlayer} />
+        <RankList title="Top-Feldspieler" note="Note am Spieltag" rows={outfield.map((player) => ({ player, value: player.roundGrade!.toFixed(2).replace(".", ","), extra: `${player.roundPoints} Pkt.` }))} onPlayer={onPlayer} />
       </div>}
     </>
   );

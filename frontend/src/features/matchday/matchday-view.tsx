@@ -1,5 +1,7 @@
 import { useCallback } from "react";
 import { ResourcePanel } from "../../components/resource-panel";
+import { InsightCards, InsightFacts } from "../../components/insights";
+import { roundGoals } from "../../lib/data/insight-models";
 import { FixtureTiles } from "../../components/fixture-tiles";
 import { PageHeader } from "../../components/page-controls";
 import { ScopeControls } from "../../components/scope-controls";
@@ -9,7 +11,7 @@ import type { Filters } from "../../lib/navigation/scope";
 import type { Catalog } from "../../types/models";
 import { MatchdayReport } from "./matchday-report";
 
-export function MatchdayView({ filters, leagues, seasons, onFilter, onPlayer, onMatch }: { filters: Filters; leagues: Catalog["leagues"]; seasons: Catalog["seasons"]; onFilter: (key: keyof Filters, value: string) => void; onPlayer: (id: string) => void; onMatch: (id: string) => void }) {
+export function MatchdayView({ filters, leagues, seasons, onFilter, onTeam, onPlayer, onMatch }: { filters: Filters; leagues: Catalog["leagues"]; seasons: Catalog["seasons"]; onFilter: (key: keyof Filters, value: string) => void; onTeam: (id: string) => void; onPlayer: (id: string) => void; onMatch: (id: string) => void }) {
   const selectedSeason = seasons.find((season) => String(season.startYear) === filters.season);
   const maximumRound = Math.max(1, selectedSeason?.latestRound ?? 0);
   const round = Math.min(maximumRound, Math.max(1, Number(filters.round) || 1));
@@ -18,6 +20,13 @@ export function MatchdayView({ filters, leagues, seasons, onFilter, onPlayer, on
     (signal: AbortSignal) => api.standings(new URLSearchParams({ league: filters.league, season: filters.season, round: String(round) }), signal),
     [filters.league, filters.season, round],
   ));
+  const { data: insights } = useResource(useCallback(
+    (signal: AbortSignal) => api.insights(new URLSearchParams({ league: filters.league, season: filters.season, round: String(round) }), signal),
+    [filters.league, filters.season, round],
+  ));
+  const goals = insights?.cards.find(card => card.visual.type === "outcomes") ?? roundGoals(resource.data?.fixtures ?? []);
+  const facts = insights?.facts ?? [];
+
   return (
     <div className="tabelle-view">
       <PageHeader eyebrow={`${leagueName} · ${selectedSeason?.displayName ?? "Gewählte Saison"}`} title={`Spieltag ${round}`} controls={<ScopeControls fields={[
@@ -29,7 +38,14 @@ export function MatchdayView({ filters, leagues, seasons, onFilter, onPlayer, on
         <div className="section-copy"><p className="fui-kicker">{standings.fixtures.length} Spiele · antippen öffnet den Spielbericht</p><h2>Ergebnisse</h2></div>
         <FixtureTiles matches={standings.fixtures.map(fixture => ({ id: fixture.id, scheduledAt: fixture.scheduledAt, home: fixture.home.team, away: fixture.away.team, homeScore: fixture.homeScore, awayScore: fixture.awayScore }))} onMatch={onMatch} />
       </section>}</ResourcePanel>
-      <MatchdayReport filters={filters} round={round} onPlayer={onPlayer} />
+      {(goals || facts.length > 0) && <section className="tabelle-block">
+        <div className="section-copy"><p className="fui-kicker">Spieltag {round}</p><h2>Der Spieltag in Zahlen</h2></div>
+        <div className="matchday-numbers">
+          {goals && <InsightCards cards={[goals]} onTeam={onTeam} onPlayer={onPlayer} onMatch={onMatch} />}
+          {facts.length > 0 && <InsightFacts facts={facts} onTeam={onTeam} onPlayer={onPlayer} />}
+        </div>
+      </section>}
+      <MatchdayReport onTeam={onTeam} filters={filters} round={round} onPlayer={onPlayer} />
     </div>
   );
 }

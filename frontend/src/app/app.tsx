@@ -30,7 +30,6 @@ export default function App() {
     selectedSeason, openPlayer, openTeam, hasSeasonPoints, hasPreviousSeason,
     playerColumns, updatePlayerColumns, playerId, backLabel,
     goBack, teamId, openMatch, matchId,
-    replaceMatch,
   } = useAppModel();
 
   const [scopeSlot, setScopeSlot] = useState<HTMLElement | null>(null);
@@ -50,7 +49,7 @@ export default function App() {
   if (view !== "team" && view !== "player") scopeFields.push({ label: "Liga", value: filters.league, options: (catalog?.leagues ?? []).map((league) => ({ value: league.code, label: league.name })), onChange: (value) => updateFilter("league", value) });
   if (view === "team") scopeFields.push({ label: "Saison", value: String(selectedTeamSeason?.startYear ?? filters.season), options: seasonOptions(teamSeasons), onChange: updateTeamSeason });
   else if (view === "player") scopeFields.push({ label: "Saison", value: String(selectedPlayerSeason?.startYear ?? filters.season), options: seasonOptions(playerSeasons), onChange: updatePlayerSeason });
-  else if (view !== "table") scopeFields.push({ label: "Saison", value: filters.season, options: seasonOptions(seasons), onChange: (value) => updateFilter("season", value) });
+  else scopeFields.push({ label: "Saison", value: filters.season, options: seasonOptions(seasons), onChange: (value) => updateFilter("season", value) });
   if (view === "table" && latestRound > 0) {
     scopeFields.push({ kind: "toggle", label: "Zeitraum", value: overviewScope, options: [{ value: "through", label: "Gesamt" }, { value: "matchday", label: "Nur Spieltag" }], onChange: (value) => setOverviewScope(value as typeof overviewScope) });
     scopeFields.push({ label: "Spieltag", value: String(overviewRound), options: Array.from({ length: Math.max(1, latestRound) }, (_, index) => ({ value: String(index + 1), label: `Spieltag ${index + 1}` })), onChange: (value) => updateFilter("round", value) });
@@ -70,7 +69,7 @@ export default function App() {
       </a><button className="sidebar-toggle" onClick={toggleSidebar} aria-expanded={!sidebarCollapsed} aria-label={sidebarCollapsed ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"} title={sidebarCollapsed ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"}>{sidebarCollapsed ? "»" : "«"}</button><div className="app-bar-scope" ref={setScopeSlot} /><MobileMenu activeId={navActive} filters={filters} onNavigate={setView} /></>}
       nav={nav.map((item) => ({ id: item.id, label: item.label, mobileLabel: navMobile[item.id].label, href: viewHref(item.id, filters), icon: <span title={item.label}>{navMobile[item.id].icon}</span> }))}
     >
-        {!isInfoView(view) && view !== "overview" && view !== "matchday" && view !== "match" && <PageHeader eyebrow={`${catalog?.leagues.find((league) => league.code === filters.league)?.name ?? "Bundesliga"} · ${selectedSeason?.displayName ?? "Gewählte Saison"}`} title={title ?? ""} description={description} controls={<ScopeControls fields={scopeFields} />} />}
+        {!isInfoView(view) && view !== "overview" && view !== "standings" && view !== "matchday" && view !== "match" && <PageHeader eyebrow={`${catalog?.leagues.find((league) => league.code === filters.league)?.name ?? "Bundesliga"} · ${selectedSeason?.displayName ?? "Gewählte Saison"}`} title={title ?? ""} description={description} controls={<ScopeControls fields={scopeFields} />} />}
 
         {isInfoView(view) ? <InfoPage view={view} filters={filters} onView={setView} /> : catalogError ? <ErrorState message={catalogError} /> : !catalog ? <LoadingState /> : (
           <>
@@ -82,9 +81,9 @@ export default function App() {
             {view === "player" && playerId && <PlayerDetailView key={playerId} filters={{ ...filters, league: selectedPlayerSeason?.leagueCode ?? filters.league, season: String(selectedPlayerSeason?.startYear ?? filters.season) }} playerId={playerId} backLabel={backLabel} onBack={() => goBack("players")} onTeam={openTeam} onSeason={(year) => updatePlayerSeason(String(year))} onMatch={openMatch} />}
             {view === "teams" && <TeamsView filters={filters} onTeam={openTeam} />}
             {view === "team" && teamId && <TeamDetailView key={teamId} filters={{ ...filters, league: selectedTeamSeason?.leagueCode ?? filters.league, season: String(selectedTeamSeason?.startYear ?? filters.season) }} teamId={teamId} backLabel={backLabel} onBack={() => goBack("teams")} onPlayer={openPlayer} onTeam={openTeam} onMatch={openMatch} />}
-            {view === "match" && matchId && <MatchDetailView filters={filters} matchId={matchId} backLabel={backLabel} onBack={() => goBack("overview")} onPlayer={openPlayer} onTeam={openTeam} onMatch={replaceMatch} />}
-            {view === "matchday" && <MatchdayView filters={filters} leagues={catalog.leagues} seasons={seasons} onFilter={updateFilter} onPlayer={openPlayer} onMatch={openMatch} />}
-            {view === "overview" && <StandingsView filters={filters} leagues={catalog.leagues} seasons={seasons} onFilter={updateFilter} onTeam={openTeam} onPlayer={openPlayer} onMatch={openMatch} />}
+            {view === "match" && matchId && <MatchDetailView filters={filters} matchId={matchId} backLabel={backLabel} onBack={() => goBack("overview")} onPlayer={openPlayer} onTeam={openTeam} onMatch={openMatch} />}
+            {view === "matchday" && <MatchdayView onTeam={openTeam} filters={filters} leagues={catalog.leagues} seasons={seasons} onFilter={updateFilter} onPlayer={openPlayer} onMatch={openMatch} />}
+            {(view === "overview" || view === "standings") && <StandingsView detailed={view === "standings"} filters={filters} leagues={catalog.leagues} seasons={seasons} onFilter={updateFilter} onTeam={openTeam} onMatch={openMatch} />}
           </>
         )}
         <SiteFooter currentView={view} filters={filters} onView={setView} />

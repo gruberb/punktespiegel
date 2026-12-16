@@ -8,12 +8,13 @@ const dom = new JSDOM('<div id="root"></div>', { url: "http://localhost/" });
 for (const key of ["window", "document", "HTMLElement", "Element", "Node", "localStorage", "history", "location"]) globalThis[key] = dom.window[key];
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 window.scrollTo = () => {};
+HTMLElement.prototype.scrollTo ??= () => {};
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 globalThis.fetch = async () => ({ ok: true, json: async () => ({ leagues: [], seasons: [], players: {} }) });
 const { api } = await import("../src/lib/data/api.ts");
 const { PlayerDetailView } = await import("../src/features/players/player-detail-view.tsx");
-const { InsightCards } = await import("../src/features/standings/insights.tsx");
+const { InsightCards } = await import("../src/components/insights.tsx");
 const { EntityLink, EntityNavigationContext } = await import("../src/components/entity-link.tsx");
 const { default: App } = await import("../src/app/app.tsx");
 const originalApi = { ...api };
@@ -79,7 +80,7 @@ test("entity links preserve scope and stop parent navigation", async () => {
   const calls = [];
   await render(React.createElement(EntityNavigationContext, { value: { filters, onPlayer: (id) => calls.push(id), onTeam: (id) => calls.push(id) } }, React.createElement("div", { onClick: () => calls.push("parent") }, React.createElement(EntityLink, { kind: "team", id: "team-1" }, "Team"))));
   const link = container.querySelector("a");
-  assert.equal(link.getAttribute("href"), "/mannschaften?league=0001&season=2026&round=4&team=team-1");
+  assert.equal(link.getAttribute("href"), "/mannschaften/team-1/?league=0001&season=2026&round=4");
   await click(link);
   assert.deepEqual(calls, ["team-1"]);
 });
@@ -168,7 +169,7 @@ test("hover cards allow keyboard access to team links without activating the mat
 });
 
 test("ranking rows expose separate player and team links with readable labels", async () => {
-  const { PlayerRanking } = await import("../src/features/rankings/player-ranking.tsx");
+  const { PlayerRanking } = await import("../src/components/player-ranking.tsx");
   const calls = [];
   const player = { id: "p", name: "Player Name", teamId: "t", team: "Team Name", teamCode: "T", position: "GK", observedPoints: 5, photoUrl: null, logoUrl: null };
   await render(React.createElement(EntityNavigationContext, { value: { filters, onPlayer: (id) => calls.push(id), onTeam: (id) => calls.push(id) } }, React.createElement(PlayerRanking, { players: [player], metric: "points", onPlayer: (id) => calls.push(id) })));
@@ -339,9 +340,9 @@ test("the phone menu lists every section and is absent on wide screens", async (
   try {
     await render(React.createElement(MobileMenu, props));
     const links = [...document.querySelectorAll(".drawer a")].map((a) => a.textContent);
-    assert.deepEqual(links, ["Überblick", "Spieltag", "Tabellen", "Spieler", "Mannschaften", "Über Punktespiegel", "Daten & Methodik", "Quellen", "FAQ"]);
+    assert.deepEqual(links, ["Überblick", "Spieltag", "Ligatabelle", "Wertungen", "Spieler", "Mannschaften", "Über Punktespiegel", "Daten & Methodik", "Quellen", "FAQ"]);
     assert.equal(document.querySelector('.drawer a[aria-current="page"]').textContent, "Spieltag");
-    await click(document.querySelectorAll(".drawer a")[2]);
+    await click(document.querySelectorAll(".drawer a")[3]);
     assert.deepEqual(views, ["table"]);
   } finally { window.matchMedia = saved; }
 });
@@ -362,4 +363,136 @@ test("the compact scope row renders into the app-bar slot while toggles stay in 
     assert.equal(container.querySelector(".scope-chip"), null);
     assert.ok(container.querySelector(".fui-segmented"));
   } finally { window.matchMedia = saved; slot.remove(); }
+});
+
+test("a fixture has one keyboard target and both team labels open the match", async () => {
+  const { FixtureTiles } = await import("../src/components/fixture-tiles.tsx");
+  const calls = [];
+  const home = { id: "a", code: "ABC", name: "Aue" };
+  const away = { id: "b", code: "DEF", name: "Dresden" };
+  await render(React.createElement(FixtureTiles, {
+    matches: [{ id: "m", home, away, homeScore: 0, awayScore: 0 }],
+    onMatch: id => calls.push(id),
+  }));
+  assert.equal(container.querySelectorAll("button, a").length, 1);
+  for (const team of container.querySelectorAll(".fui-match-tile__team > span:nth-child(2)")) await click(team);
+  await click(container.querySelector("button"));
+  assert.deepEqual(calls, ["m", "m", "m"]);
+});
+
+test("matchday lists exclude earlier scorers and cards and show only round totals", async () => {
+  const { MatchdayReport } = await import("../src/features/matchday/matchday-report.tsx");
+  const player = { id: "p", name: "Heute", team: "Aue", teamId: "a", teamCode: "A", position: "FWD",
+    goals: 9, assists: 6, redCards: 3, averageGrade: 3.5, observedPoints: 53,
+    roundGoals: 2, roundAssists: 1, roundRedCards: 1, roundYellowRedCards: 0, roundGrade: 1.5, roundPoints: 16 };
+  const board = p => ({ overall: [p], grades: [p], goals: [p], assists: [p], cardDeductions: [p] });
+  const matchdayTeams = Array.from({ length: 18 }, (_, i) => ({
+    id: String(i), name: `Club ${i}`, code: "FC", sampleSize: i === 0 ? 0 : 1,
+    overall: i === 0 ? 0 : 16 - i, topPlayers: { overall: [] },
+  }));
+  api.dashboard = async () => ({ matchdayLeaderboards: board(player), matchdayTeams,
+    leaderboards: board({ ...player, id: "other", name: "Vorwoche" }) });
+  api.bestEleven = () => new Promise(() => {});
+  await render(React.createElement(EntityNavigationContext.Provider, { value: { filters } },
+    React.createElement(MatchdayReport, { filters, round: 4, onTeam() {}, onPlayer() {} })));
+  assert.doesNotMatch(container.textContent, /Vorwoche/);
+  assert.match(container.querySelector(".report-cards").textContent, /1× Rot/);
+  assert.deepEqual([...container.querySelectorAll(".report-lists .rank-list-value b")].map(el => el.textContent), ["2", "3", "1,50"]);
+  assert.match(container.querySelector(".day-rankings table").textContent, /16/);
+  const teams = container.querySelectorAll(".day-rankings .team-pulse-list.expanded > li");
+  assert.equal(teams.length, 18);
+  assert.match(teams[15].textContent, /0 Pkt/);
+  assert.match(teams[16].textContent, /-1 Pkt/);
+  assert.match(teams[17].textContent, /Offen/);
+});
+
+test("browser Back and Forward restore matchday, round and detail path", async () => {
+  const { useAppModel } = await import("../src/app/use-app-model.ts");
+  const savedFrame = window.requestAnimationFrame;
+  window.requestAnimationFrame = callback => callback();
+  history.replaceState({}, "", "/spieltag?league=0001&season=2025&round=4");
+  api.catalog = async () => ({ leagues: [], seasons: [{ id: "s", startYear: 2025, leagueCode: "0001", latestRound: 9, roundCount: 34 }] });
+  let model;
+  function Probe() { model = useAppModel(); return null; }
+  async function move(action) {
+    await act(async () => {
+      const done = new Promise(resolve => window.addEventListener("popstate", resolve, { once: true }));
+      action();
+      await done;
+    });
+  }
+  try {
+    await render(React.createElement(Probe));
+    await act(() => model.updateFilter("round", "5"));
+    await act(() => model.openMatch("m-5"));
+    assert.equal(location.pathname, "/spiel/m-5/");
+    await move(() => history.back());
+    assert.equal(model.view, "matchday");
+    assert.equal(model.filters.round, "5");
+    await move(() => history.back());
+    assert.equal(model.filters.round, "4");
+    await move(() => history.forward());
+    await move(() => history.forward());
+    assert.equal(model.matchId, "m-5");
+    await move(() => model.goBack("overview"));
+    assert.equal(model.view, "matchday");
+  } finally { window.requestAnimationFrame = savedFrame; }
+});
+
+test("overview uses the insight grid, shows only season leaders, and includes every relegation place", async () => {
+  const { Overview } = await import("../src/features/standings/overview.tsx");
+  const rows = Array.from({ length: 20 }, (_, i) => ({
+    team: { id: String(i), code: "FC", name: `Club ${i + 1}` }, rank: i + 1, points: 40 - i, played: 10,
+    formPoints: 10 - Math.floor(i / 2), form: [], wins: 2, draws: 3, losses: 5, goalsFor: 9 + i, goalsAgainst: 22 - i,
+  }));
+  const players = rows.slice(0, 6).map(({ team }, i) => ({
+    id: String(i), name: `Spieler ${i}`, teamId: team.id, teamCode: team.code, goals: 6 - i, assists: 8 - i, cleanSheets: 9 - i, roundPoints: i, observedPoints: 30 - i,
+  }));
+  const props = {
+    standings: { rows, context: { league: "0003", round: 10 } },
+    leaderboards: { overall: players, goals: players, assists: players, cleanSheets: players },
+  };
+  await render(React.createElement(EntityNavigationContext.Provider, { value: { filters } }, React.createElement(Overview, props)));
+  const cards = [...container.querySelectorAll(".insight-band.fui-grid-paper .insight-card")];
+  const card = title => cards.find(node => node.querySelector("h2").textContent === title);
+  assert.ok(cards.every(node => node.querySelector(".fui-sticker")));
+  const groups = [...container.querySelectorAll(".overview-group")];
+  assert.deepEqual(groups.map(group => group.getAttribute("aria-label")), ["Mannschaften", "Spieler"]);
+  assert.deepEqual(groups.map(group => group.querySelectorAll("article").length), [6, 4]);
+  assert.deepEqual([...groups[0].querySelectorAll("article h2")].map(node => node.textContent),
+    ["Spitze", "Keller", "Hochform", "Formtief", "Angriff", "Abwehr"]);
+  assert.deepEqual([...card("Angriff").querySelectorAll("li b")].map(node => Number(node.textContent)), [28, 27, 26, 25, 24]);
+  assert.deepEqual([...card("Abwehr").querySelectorAll("li b")].map(node => Number(node.textContent)), [3, 4, 5, 6, 7]);
+  assert.equal(groups[0].querySelectorAll(".fui-portrait").length, 0);
+  assert.equal(container.querySelector(".matchday-numbers"), null);
+  assert.doesNotMatch(container.textContent, /Frage|Ergebnis/);
+  assert.equal(container.querySelectorAll(".overview-table tbody tr").length, 20);
+  assert.equal(container.querySelector(".overview-table .fui-form-chip, .overview-table [role=tablist]"), null);
+  assert.equal(card("Formtief").querySelectorAll(".fui-logo-tile").length, 5);
+  assert.equal(card("Torjäger").querySelectorAll(".fui-portrait").length, 5);
+  assert.equal(card("Spitze").querySelectorAll("li").length, 5);
+  assert.deepEqual([...card("Keller").querySelectorAll("li > span:first-child")].map(el => el.textContent), ["16.", "17.", "18.", "19.", "20."]);
+  assert.equal(card("Hochform").querySelectorAll("li").length, 5);
+  assert.equal(card("Formtief").querySelectorAll("li").length, 5);
+  assert.doesNotMatch(groups[1].textContent, /Bester|Spieltag|Bis ST/);
+  for (const [title, value] of Object.entries({
+    Punkte: "30 Pkt.", Torjäger: "6 Tore", Vorlagen: "8 Vorl.", "Weiße Weste": "9 Spiele",
+  })) {
+    assert.equal(card(title).querySelectorAll("li").length, 5);
+    assert.equal(card(title).querySelector("li b").textContent, value);
+  }
+});
+
+test("Spieltag groups goals and facts under the results for the selected round", async () => {
+  api.standings = async () => ({ fixtures: [] });
+  api.dashboard = api.bestEleven = () => new Promise(() => {});
+  api.insights = async params => ({
+    round: Number(params.get("round")),
+    cards: [{ id: "round-goals", kind: "roundGoals", title: "Tore", visual: { type: "outcomes", values: ["H"] } }],
+    facts: [{ id: "win", title: "Höchster Sieg", value: "3:0", text: `Runde ${params.get("round")}` }],
+  });
+  await render(React.createElement(MatchdayView, { filters, leagues: [], seasons: [{startYear: 2026, latestRound: 4}] }));
+  assert.match(container.textContent, /Der Spieltag in Zahlen/);
+  assert.equal(container.querySelector(".matchday-goals h2").textContent, "Tore");
+  assert.match(container.querySelector(".insight-facts").textContent, /Runde 4/);
 });
